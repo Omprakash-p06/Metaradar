@@ -9,7 +9,7 @@
 ## **CRITICAL GAPS & RESOLUTIONS**
 
 ### **Gap 1: API Cost Explosion**
-**Problem:** OpenAI API calls + NewsAPI costs can exceed $500/month. Hackathon budget = $0.
+**Problem:** OpenAI API calls + NewsAPI costs can exceed $500/month. Development budget = $0.
 
 **Resolution:**
 ```
@@ -490,7 +490,7 @@ class StakeholderCalibrationService:
     Example: If 10 signals tagged as HIGH by AI are rated low by Medical Affairs,
     reduce weight of keyword_density in favor of clinical_phase_weight.
     
-    For hackathon: Simple weight adjustment from aggregate ratings.
+    For initial evaluation: Simple weight adjustment from aggregate ratings.
     For production: Online learning / preference learning.
     """
     
@@ -511,7 +511,7 @@ class StakeholderCalibrationService:
         }
 ```
 
-**Hackathon architecture note:** Use **simulated stakeholder personas** (Medical Affairs, Regulatory, Market Access) with pre-defined feedback patterns to demonstrate the calibration loop working. Real stakeholder input is not feasible in 4 weeks but the mechanism must exist.
+**Evaluation architecture note:** Use **simulated stakeholder personas** (Medical Affairs, Regulatory, Market Access) with pre-defined feedback patterns to demonstrate the calibration loop working. Real stakeholder input is not feasible in 4 weeks but the mechanism must exist.
 
 ---
 
@@ -1274,7 +1274,7 @@ runner = graph.compile()
 
 ---
 
-## **HACKATHON ALIGNMENT (Judging Criteria from Enterprise Analysis)**
+## **EVALUATION ALIGNMENT (Judging Criteria from Enterprise Analysis)**
 
 Every engineering decision above maps to a scored judging criterion (see Enterprise Analysis doc):
 
@@ -1459,7 +1459,7 @@ Judge Scenarios:
 
 ## **DATA GUARDRAILS & RESPONSIBLE AI**
 
-> "All data used in MetaRadar is sourced exclusively from public APIs, academic publications, and synthetic/mock records. No confidential Enterprise strategy, patient-level data, internal forecasts, or non-public information is used at any point. This is compliant with the Enterprise Decision Intelligence Summit 2026 data guardrails and the signed Confidentiality Agreement."
+> "All data used in MetaRadar is sourced exclusively from public APIs, academic publications, and synthetic/mock records. No confidential Enterprise strategy, patient-level data, internal forecasts, or non-public information is used at any point. This is compliant with the MetaRadar Research & Evaluation Build data guardrails and the signed Confidentiality Agreement."
 
 > "AI-generated action suggestions are provided for discussion and consideration only. All final decisions and actions require review and approval by qualified Enterprise Biopharma professionals. MetaRadar does not automate any clinical, regulatory, or commercial decisions."
 
@@ -1480,7 +1480,7 @@ The following gaps were identified against the latest Enterprise kickoff require
 | G22 | No labelled validation dataset | 20–30 B.Pharm-labelled examples (disease · patient type · signal type · priority · function); ≥85% accuracy with precision/recall/confusion matrix | SRS AC-10 · `data/evaluation/` · §5 B.Pharm workstream |
 | G23 | Missing-signal presented as definitive | Expected-but-absent events become **WATCH items** (monitoring signals, not claims), labeled, human review | SRS FR-2.3C.1 · SDD `missing_signal_alerts.status='watch'` |
 | G24 | Dashboard-only; no digest | Weekly Intelligence Digest, function-filtered (six functions), reusing the same brief agents | SRS AC-13 · SDD `digests` table · UI §3.4A |
-| G25 | Success metrics not explicit | The five hackathon success metrics: 100% source-linked · ≥85% classification · ≤5 min discovery · 0 confidential/patient data · calibrated improvement | Master Plan §10 · SRS AC-9..14 · README |
+| G25 | Success metrics not explicit | The five core success metrics: 100% source-linked · ≥85% classification · ≤5 min discovery · 0 confidential/patient data · calibrated improvement | Master Plan §10 · SRS AC-9..14 · README |
 | G26 | Calibration not visibly demonstrable | Mandatory BEFORE/AFTER comparison (priority/function/action change visible from feedback) | SRS AC-14 · UI §15.3 |
 | G27 | Risk register absent | `docs/9_RISK_AND_GUARDRAILS.md` — Risk/Cause/Detection/Mitigation/Human review per risk | New document |
 | G28 | B.Pharm ownership not assigned | Sanjana (Medical Affairs/priority/routing/actions) · Ishaaq (treatment map/disease/inhibitor/lifecycle/signal types/expected-event rules) · Usha (evidence quality/F-I-S/red-team/safety/access/human-review triggers); their output = labelled dataset + domain rules | README Team · SRS §2.8.4 · §11 roadmap |

@@ -1,4 +1,4 @@
-# MetaRadar 5-Minute Hackathon Demo Script
+# MetaRadar 5-Minute Evaluation Demo Script
 
 **Enterprise Decision Intelligence — Strategic Signal Radar (Rare Disease)**  
 *Pilot Domain: Haemophilia A & B*
@@ -123,7 +123,7 @@
 
 ---
 
-## Hackathon Evaluation Criteria Checklist
+## Evaluation Criteria Checklist
 
 - [x] **Problem Understanding & Novelty**: Rare disease focus (Haemophilia A/B), multi-source confluence detection, and missing signal lag tracking.
 - [x] **Technical Depth & Architecture**: 10-node LangGraph orchestration, PGVector similarity search, and Next.js 16 frontend.

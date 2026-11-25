@@ -63,3 +63,8 @@ scratch/
 # Pitch / presentation materials
 !pitch/
 !pitch/**
+
+# IEEE conference report (local build artifacts & paper workspace)
+ieee-report/
+IEEE report/
+

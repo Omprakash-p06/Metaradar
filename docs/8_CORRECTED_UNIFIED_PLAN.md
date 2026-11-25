@@ -5,7 +5,7 @@
 **Date:** August 12, 2026 (post-kickoff)
 **Target Event:** Enterprise Strategic Signal Intelligence — "From Inbox Noise to Strategic Signal" | Pilot: Haemophilia within Rare Disease
 **Team:** MSRIT — Aura Pharmers (2 CSE + 3 B.Pharm) · **Team Lead: Sanjana Rathore B.**
-**Method:** Audit of the MetaRadar master plan (then v3.0 — now METARADAR_MASTER_PLAN_v5.0.md), SRS v2.0, SDD v2.1, UI Design v2.1, Refined Architecture v2.1, Enterprise Biopharma/Hackathon Intelligence v2.1, Pitch Narrative v3.0, Gap Analysis, and README against the 20-point correction brief. Web research used only to validate industry practice, never to expand scope.
+**Method:** Audit of the MetaRadar master plan (then v3.0 — now METARADAR_MASTER_PLAN_v5.0.md), SRS v2.0, SDD v2.1, UI Design v2.1, Refined Architecture v2.1, Enterprise Biopharma/Competitive Intelligence v2.1, Pitch Narrative v3.0, Gap Analysis, and README against the 20-point correction brief. Web research used only to validate industry practice, never to expand scope.
 
 > **v1.1 (newest kickoff, Aug 12, 2026):** Aligned to the latest Enterprise kickoff — six primary functions (Medical Affairs, Regulatory, Safety/Pharmacovigilance, Market Access, Medical Communications, Leadership; Commercial & R&D retained as extended roles), the expanded canonical signal schema, mandatory Fact/Interpretation/Speculation labeling, the evidence-sufficiency gate, the controlled action vocabulary, and named B.Pharm owners. Supersedes v1.0 function lists.
 
@@ -13,7 +13,7 @@
 
 > **CANONICAL PRINCIPLE (unchanged):** *"A conventional AI system summarizes documents. MetaRadar builds an evidence story around a development."*
 >
-> **CORRECTED PRINCIPLE (this plan):** ONE intelligence engine → ONE normalized signal → ONE evidence graph → ONE explainable prioritization layer → SIX primary function interpretations (+ extended Commercial/R&D). Five intelligence mechanisms feed one decision interface. No feature added in this plan exists to impress judges; every addition exists to close a measured gap against the hackathon rubric.
+> **CORRECTED PRINCIPLE (this plan):** ONE intelligence engine → ONE normalized signal → ONE evidence graph → ONE explainable prioritization layer → SIX primary function interpretations (+ extended Commercial/R&D). Five intelligence mechanisms feed one decision interface. No feature added in this plan exists to impress judges; every addition exists to close a measured gap against the evaluation rubric.
 >
 > **v1.2 (latest stakeholder brief, Aug 12, 2026):** Adds relevance-based routing ("not every signal goes to everyone" — primary/secondary functions + routing_reason), Congress and Publication as first-class signal types with subtypes linked to development lifecycles (NEW EVIDENCE vs NEW DEVELOPMENT), stakeholder-defined Watch-for-Next rules extending Missing-Signal, role-aware actions, the 6 kickoff demo cases, and the updated architecture flow. Supersedes v1.1 function lists and adds MR-ROUTE-1 / MR-CGR-1/2 / MR-PUB-1 / MR-WATCH-2 / MR-ACT-2.
 
@@ -25,7 +25,7 @@
 
 | Label | Meaning |
 |---|---|
-| **[SOURCE-DERIVED]** | Requirement taken verbatim from the hackathon problem statement, kickoff scope, or existing project docs (SRS/SDD). |
+| **[SOURCE-DERIVED]** | Requirement taken verbatim from the problem statement, kickoff scope, or existing project docs (SRS/SDD). |
 | **[WEB-VERIFIED]** | Industry practice validated by current (2024–2026) research: pharma CI platforms now connect pipeline/clinical/regulatory/market signals to named decisions (Clarivate, Pienomial, 2026); evidence traceability and inline citations are non-negotiable for audit-ready intelligence; FDA draft AI-in-drug-development guidance and EMA AI principles mandate human-in-the-loop review and model credibility; RAG strictly bounded to verified documents is the standard hallucination mitigation (IntuitionLabs 2026, Nature/FDA summaries). Used as validation, not scope inflation. |
 | **[ARCHITECTURAL]** | Engineering recommendation made by this plan to close a gap within the existing architecture. |
 
@@ -49,7 +49,7 @@ Every material gap found in the current documentation, classified by severity. "
 | G10 | **No watchlist / entity-focus feature.** Users cannot focus on one drug/company/trial and see everything (signals, lifecycle, confluence, contradictions, missing signals, trend, role relevance, actions, evidence). | UI doc (entity filter exists), SRS §2.4.3 | **HIGH** | Add watchlist (persisted) + entity watch view that reuses entity + lifecycle + mechanism infrastructure. | §3 (MR-WATCH-1), §8, §11 P7 |
 | G11 | **Mechanisms are not specified as testable components.** No explicit input / algorithm / output / acceptance test / failure mode contract per mechanism (SDD has failure modes, not acceptance tests). | SDD §5.1, SRS §6 | **HIGH** | Define per-mechanism test contracts; each mechanism gets deterministic scenario tests from the curated dataset. | §3 (MR-MECH-1), §9 |
 | G12 | **Calibration is only "shown to exist."** No metric for whether role-routing agreement improves before vs after calibration. | SRS FR-2.8, Doc 6 §3.2 | **HIGH** | Add pre/post routing-agreement metric on the 5-scenario calibration set + confidence uplift. | §3 (MR-EVAL-6), §9 |
-| G13 | **No hackathon deliverable checklist** mapping the 20 required deliverables (concept note, prototype, sample schema, source list, 4Q dashboard, signal cards, 5 role views, alerts, digest, Athena, calibration example, classification validation, source-linking validation, discovery-time test, architecture diagram, risk summary, deck, demo dataset, demo script, offline fallback) to actual artifacts. | All docs | **HIGH** | Produce explicit checklist with artifact locations. | §10, §13 |
+| G13 | **No deliverable checklist** mapping the 20 required deliverables (concept note, prototype, sample schema, source list, 4Q dashboard, signal cards, 5 role views, alerts, digest, Athena, calibration example, classification validation, source-linking validation, discovery-time test, architecture diagram, risk summary, deck, demo dataset, demo script, offline fallback) to actual artifacts. | All docs | **HIGH** | Produce explicit checklist with artifact locations. | §10, §13 |
 | G14 | **No rubric traceability matrix** (Requirement → Status → Gap → Change → Location → Demo Evidence → Metric). Nothing is "complete" just because a doc mentions it. | All docs | **HIGH** | Produce matrix; mark everything honestly (specified ≠ implemented). | §10 |
 | G15 | **Document contradictions unresolved** (768 vs 384-dim embeddings; Twitter remnants; confluence ≥2 vs ≥3; 100 vs 500 synthetic; ontology factual errors like fitusiran→"Alhemo"). | SDD, Doc 1, SRS ontology | **MEDIUM** | Resolve per §2; edit the weaker docs. | §2, §11 P0 |
 | G16 | **Ontology factual QA gap.** `fitusiran` listed with brand "Alhemo" (Alhemo = concizumab) and approval status "FDA approved 2023"; `marstacimab` listed "Phase 3" (approved Dec 2024, verify). These errors would be caught by the planned B.Pharm validation layer — the layer must actually run before demo. | SRS §2.2.4 ontology | **MEDIUM** | Ontology v2 QA pass by B.Pharm; versioned ontology with `updated_by` audit. | §3 (MR-ONT-1), §11 P2 |
@@ -79,7 +79,7 @@ Every material gap found in the current documentation, classified by severity. "
 | C10 | **SRS §2.2.1:** "Extraction accuracy target: >90%". | **SRS AC-3:** "Classifies signals into 7 types with ≥85% accuracy". | Different metrics, sometimes quoted interchangeably. | Both are valid but distinct: entity-extraction accuracy (≥90%) and signal-classification accuracy (≥85% overall, with precision/recall/confusion matrix per class). Evaluate both separately with separate labelled sets. | §9 defines both tests; docs keep both targets. |
 | C11 | **Doc 6 §2.2:** "Intelligence needed across 25 functions". | **Corrected scope:** 5 role perspectives in MVP. | 5 vs 25 functions. | Not a contradiction: 5 roles are the MVP interpretation layer; the 25-function framing is the company-wide pain (problem statement). Corrected plan: 5 roles now, documented extension path to more (Q3 weights are data-driven, adding a role = adding a row). | No doc change; §7 documents the extension path. |
 
-**Resolution rule applied:** where docs disagree, this plan adopts the version that best satisfies (a) the correction directive, (b) SRS acceptance criteria, (c) hackathon judging weights — while preserving the existing architecture. The weaker documents are listed in the "Required change" column; §11 Phase 0 makes those edits.
+**Resolution rule applied:** where docs disagree, this plan adopts the version that best satisfies (a) the correction directive, (b) SRS acceptance criteria, (c) evaluation criteria weights — while preserving the existing architecture. The weaker documents are listed in the "Required change" column; §11 Phase 0 makes those edits.
 
 ---
 
@@ -377,7 +377,7 @@ Every mechanism demo points at its scenario: *"This scenario was deliberately co
 
 ---
 
-# 10. HACKATHON RUBRIC TRACEABILITY MATRIX
+# 10. EVALUATION RUBRIC TRACEABILITY MATRIX
 
 "Complete" means **implemented + testable + demonstrable**. Status legend: **S** = specified in docs only (not yet implemented); **B** = will be built this cycle; **T** = test defined; **D** = demo beat defined. Today: everything is S (repository contains docs only); the roadmap (§11) moves rows to B+T+D. **Owner column per kickoff** — B.Pharm owners: Sanjana (Medical Affairs/priority/routing/actions), Ishaaq (treatment map/disease/inhibitor/lifecycle/signal types/expected-event rules), Usha (evidence quality/F-I-S/red-team/safety/access/human-review triggers); CSE owns all implementation.
 
@@ -601,4 +601,4 @@ Concrete changes only (no redesign, no feature-count inflation, all five mechani
 
 ---
 
-*Corrected Unified Plan v1.5 · August 13, 2026 · Enterprise Decision Intelligence Summit 2026 — Problem Statement #3 · Team: MSRIT Aura Pharmers (2 CSE + 3 B.Pharm) · Team Lead: Sanjana Rathore B.*
+*Corrected Unified Plan v1.5 · August 13, 2026 · MetaRadar Research & Evaluation Build — Problem Statement #3 · Team: MSRIT Aura Pharmers (2 CSE + 3 B.Pharm) · Team Lead: Sanjana Rathore B.*

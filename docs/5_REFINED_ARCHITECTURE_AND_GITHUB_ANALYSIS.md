@@ -82,7 +82,7 @@ Formatter Agent:   Creates Plotly visualizations + exports
 | **Streamlit UI** | Functional but not production-grade. No real-time WebSocket updates, no role auth, no multi-user support. |
 | **Report-generation focus** | Produces PDFs/exports. Not a live operational dashboard pharma teams can keep open all day. |
 | **No domain taxonomy** | Doesn't understand emicizumab, HTA, anti-TFPI, inhibitor development. Everything is treated as equal-weight text. |
-| **LangChain dependency** | Adds ~200MB overhead + complex debugging. Abstracts too much for a hackathon. |
+| **LangChain dependency** | Adds ~200MB overhead + complex debugging. Abstracts too much for an initial sprint. |
 | **No caching layer** | Every question triggers new API calls. Rate limit burns immediately. |
 | **No signal deduplication** | Same Reuters story + Bloomberg story = two separate "signals." |
 | **No persistence** | Stateless. Refresh = start over. |
@@ -1112,7 +1112,7 @@ NLP / AI:
 │   (LOCAL_LLM_MODEL); optional hosted xAI Grok via LLM_PROVIDER=xai (privacy-gated, structured
 │   outputs); BART = degraded factual mode only, never reasoning-equivalent
 ├─ Batch summarization: ANY HuggingFace-compatible model via SUMMARIZER_MODEL env var
-│   Default: facebook/bart-large-cnn (CPU-fast, seq2seq, hackathon default)
+│   Default: facebook/bart-large-cnn (CPU-fast, seq2seq, evaluation default)
 │   Swap-in examples (zero code change, config only):
 │   ├─ google/gemma-3-4b-it          (default reasoning model; Q4/int4 on the local GPU — RTX 3050 4 GB VRAM)
 │   ├─ mistralai/Mistral-7B-Instruct (near-GPT4 quality, 4-bit quant for CPU)

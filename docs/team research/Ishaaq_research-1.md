@@ -3147,6 +3147,6 @@ into a single **source-linked, lifecycle-aware intelligence engine**.
 
 ---
 
-# One-Line Hackathon Pitch
+# One-Line System Pitch
 
 > **"MetaRadar converts scattered haemophilia signals into structured lifecycle intelligence by identifying the disease subtype, inhibitor status, treatment modality, trial stage and evidence maturity—then scoring, linking, routing and challenging each signal so teams know what actually changed and what action may be required."**

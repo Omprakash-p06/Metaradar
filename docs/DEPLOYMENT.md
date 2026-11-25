@@ -82,7 +82,7 @@ Render (FastAPI + Uvicorn Backend)
 ### Step 3: Deploy Backend on Render
 1. Log into [dashboard.render.com](https://dashboard.render.com).
 2. Click **New** $\rightarrow$ **Blueprint** and connect your GitHub repository (`Omprakash-p06/Metaradar`).
-3. Render will detect [`render.yaml`](file:///c:/Users/OM%20Prakash/Documents/novonordisk/render.yaml) automatically.
+3. Render will detect [`render.yaml`](../render.yaml) automatically.
 4. In the Render Dashboard under **Environment Variables**, fill in the secrets marked `sync: false`:
    - `DATABASE_URL`: Your Supabase connection string (`postgresql+asyncpg://...:5432/postgres?ssl=require`).
    - `CORS_ORIGINS`: Your Netlify site URL (e.g. `https://metaradar-reach.netlify.app` — exact scheme + host, no wildcard).
@@ -100,7 +100,7 @@ Render (FastAPI + Uvicorn Backend)
 ### Step 4: Deploy Frontend on Netlify
 1. Log into [app.netlify.com](https://app.netlify.com).
 2. Click **Add new site** $\rightarrow$ **Import an existing project** from GitHub.
-3. Select your repository. Netlify will detect [`netlify.toml`](file:///c:/Users/OM%20Prakash/Documents/novonordisk/netlify.toml).
+3. Select your repository. Netlify will detect [`netlify.toml`](../netlify.toml).
    - **Base directory:** `frontend`
    - **Build command:** `pnpm run build`
    - **Publish directory:** `.next`

@@ -15,7 +15,7 @@
   [![Focus](https://img.shields.io/badge/Focus-Rare%20Disease%20Radar-purple)](#)
   [![Pilot](https://img.shields.io/badge/Pilot-Haemophilia%20A%20%26%20B-red)](#)
   [![Status](https://img.shields.io/badge/Status-Evaluation%20Build-blue)](#)
-  [![Tests](https://img.shields.io/badge/Pytest-186%20Passed%2C%201%20Skipped-brightgreen)](#)
+  [![Tests](https://img.shields.io/badge/Pytest-220%20Passed%2C%201%20Skipped-brightgreen)](#)
   [![Contract](https://img.shields.io/badge/OpenAPI%203.1-Synchronized-blue)](#)
   [![Data](https://img.shields.io/badge/Data-8%20Monitored%20Sources-green)](#)
   [![Governance](https://img.shields.io/badge/Governance-Database--Enforced%20Audit-orange)](#)
@@ -32,26 +32,41 @@ The platform is purpose-built as an **Autonomous Rare Disease Competitive Intell
 
 ---
 
-## 🏆 Hackathon Final Submission Package
+## 📦 Platform Deliverables & Documentation
 
-| Submission Deliverable | Location & Description |
+| Deliverable | Location & Description |
 |---|---|
 | **1. Master Presentation Deck** | [`pitch/PITCH.md`](pitch/PITCH.md) — Master 7-Slide presentation deck and Q1–Q10 technical defense guide covering Project Overview, Problem & Innovation, Solution Summary, Technical Implementation, Verification Metrics, Roadmap, and Business Impact. |
 | **2. Interactive Prototype / Demo** | **Live Hosted Application:** [https://mtradar-app.netlify.app/](https://mtradar-app.netlify.app/) (Netlify + Render + Supabase + Gemini 2.5 Flash). Full-stack local alternative running at `http://localhost:3000` with 13 specialized workspace views, 3D holographic persona switcher, live 8-source ingestion, Athena AI Copilot with streaming citations, and Executive Sign-Off Queue. |
-| **3. Visual Architecture Diagrams** | Ultra-HD 2800px Vector SVGs & PNGs in [`pitch/`](pitch/): [System Architecture](pitch/architecture.svg), [Data Flow](pitch/dataflow.svg), and [Decision Governance Flow](pitch/responsibility_flow.svg). |
+| **3. Visual Architecture Diagrams** | Ultra-HD Vector SVGs & PNGs in [`pitch/`](pitch/): [System Architecture](pitch/architecture.svg), [Data Flow](pitch/dataflow.svg), and [Decision Governance Flow](pitch/responsibility_flow.svg). |
 | **4. Domain Knowledge Layer** | Curated haemophilia ontology covering 12 modalities, canonical competitor assets, and 19 Red-Team evidence checks in [`config/haemophilia.yaml`](config/haemophilia.yaml). |
 | **5. Deep Technical Documentation** | Comprehensive architecture specifications, design documents, and engineering standards in [`docs/`](docs/). |
-| **6. 20-Session Engineering History** | Complete root-cause analysis and resolution history across all 20 debugging sessions documented in Section 8 of [`pitch/PITCH.md`](pitch/PITCH.md). |
+| **6. Engineering & Verification History** | Complete root-cause analysis and resolution history across debugging sessions documented in Section 8 of [`pitch/PITCH.md`](pitch/PITCH.md). |
+
+---
+
+## 📸 Platform Screenshots
+
+| Workspace View | Preview |
+|---|---|
+| **Executive Overview & Priority Queue** | ![MetaRadar Executive Overview](docs/screenshots/02_dashboard.png) |
+| **Four-Question Decision Brief & Provenance** | ![Four-Question Decision Brief](docs/screenshots/04_signal_detail.png) |
+| **Ask Athena — Grounded Semantic Q&A** | ![Ask Athena Copilot](docs/screenshots/08_athena.png) |
+| **Multi-Source Confluence Alerts (48h Window)** | ![Confluence Alerts](docs/screenshots/05_confluence.png) |
+| **Red-Team Adversarial Contradictions** | ![Red-Team Contradictions](docs/screenshots/06_red_team.png) |
+| **7-Stage Asset Lifecycle Timelines** | ![Lifecycle Timelines](docs/screenshots/07_lifecycles.png) |
+| **Autonomous Sources & Connector Telemetry** | ![Sources and Connectors](docs/screenshots/09_sources.png) |
+| **Persona Authentication Portal** | ![Login Portal](docs/screenshots/01_login.png) |
 
 ---
 
 ## Current Status & Verification Record
 
-- **Automated Test Suite:** `pytest tests/` → **186 automated tests — 186 passed, 1 skipped, 0 failures** across connectors, LangGraph nodes, privacy invariants, failure injection, provenance, and observability.
-- **Frontend Build & Types:** `npm run build` → **Compiled cleanly with 0 errors** in Next.js 16 (Turbopack) with strict TypeScript checking (`tsc --noEmit`).
+- **Automated Test Suite:** `pytest tests/` → **220 automated tests — 220 passed, 1 skipped, 0 failures** across connectors, LangGraph nodes, privacy invariants, failure injection, provenance, and observability.
+- **Frontend Build & Types:** `pnpm run build` → **Compiled cleanly with 0 errors** in Next.js 16 (Turbopack) with strict TypeScript checking (`tsc --noEmit`).
 - **Contract Synchronization:** `python scripts/export_openapi.py` → **0 contract drift** (Pydantic v2 schemas synchronized with `frontend/types/api.ts`).
-- **Database Migrations:** Alembic revisions applied across 22 PostgreSQL tables with zero schema drift.
-- **Audit Immutability:** PostgreSQL trigger (`block_audit_log_mutation`) enforces append-only protection on `audit_logs` by disallowing `UPDATE` and `DELETE` operations.
+- **Database Migrations:** Alembic revisions (`001` → `015`) applied across 25 PostgreSQL tables with zero schema drift.
+- **Audit Immutability:** PostgreSQL trigger (`block_audit_log_mutation`) enforces append-only protection on `audit_log` by disallowing `UPDATE` and `DELETE` operations.
 
 ---
 
@@ -266,14 +281,14 @@ The platform monitors eight biomedical and industry intelligence sources:
 | **Frontend** | Next.js 16.3.0 / React 19 | TypeScript 5.7, Turbopack, Vanilla CSS Design Tokens, 3D Tilt ProfileCard |
 | **Backend** | FastAPI 0.115.8 | Python 3.11/3.12/3.13, Pydantic v2, Structlog JSON logging |
 | **AI Orchestration** | LangGraph | 11-node stateful workflow execution DAG (`PipelineRunner`) |
-| **Database** | PostgreSQL 16 + pgvector | 22 tables, 384-dim HNSW cosine vector index, mutation-protected audit log |
-| **Local LLM** | Gemma-3 4B GGUF | `google/gemma-3-4b-it` (llama-cpp-python / CUDA offload / CPU thread-safe executor) |
-| **Hosted LLM Fallback** | xAI Grok API | Opt-in reasoning fallback protected by pre-transmission privacy gate |
-| **NLI Contradiction Engine** | BART-Large-MNLI | Zero-shot natural language inference for claim pair testing |
-| **Embeddings** | sentence-transformers | `all-MiniLM-L6-v2` (384-dimensional dense vectors) |
-| **Cache & Locking** | Redis 7 | Distributed advisory locking and rate limiting |
-| **Migrations** | Alembic | 14 applied schema migrations (`001_initial` → `014_governance_hardening`) |
-| **Testing** | pytest | 186 automated tests — 186 passed, 1 skipped |
+| **Database** | PostgreSQL 16 + pgvector | 25 tables, 384-dim HNSW cosine vector index, mutation-protected audit log |
+| **Local LLM** | Gemma-3 4B GGUF | `google/gemma-3-4b-it` (llama-cpp-python / Ollama / CPU thread-safe executor) |
+| **Cloud AI & Fallback** | Gemini 2.5 Flash / xAI Grok | Privacy-gated cloud reasoning + deterministic factual fallback |
+| **Contradiction Engine** | 19-Rule Red-Team Engine | Pairwise evidence verification across Rules A–S |
+| **Embeddings** | `fastembed` (`all-MiniLM-L6-v2`) | 384-dimensional dense ONNX embeddings |
+| **Cache & Locking** | Redis 7 (Optional) | Distributed locking, rate limiting, and SSE support |
+| **Migrations** | Alembic | 15 applied schema migrations (`001_initial_v51_schema` → `015_approval_requests`) |
+| **Testing** | pytest | 220 automated tests — 220 passed, 1 skipped |
 
 ---
 
@@ -295,7 +310,7 @@ Curated by the domain team covering:
 - **Privacy-Gated Reasoning**: Local Gemma-3 4B execution keeps inference local; when hosted reasoning is enabled, the privacy gate ensures only `PUBLIC` or `SYNTHETIC` data leaves the environment.
 - **Session Security**: Session tokens use bcrypt password hashing, signed cookies with HttpOnly and SameSite protection, and session-bound CSRF tokens.
 
-> **Note:** This software is a hackathon prototype designed for technology evaluation. It does not constitute a validated GxP production deployment or regulatory compliance certification.
+> **Note:** This software is an evaluation prototype designed for technology and architectural validation. It does not constitute a validated GxP production deployment or regulatory compliance certification.
 
 ---
 
@@ -322,7 +337,7 @@ MetaRadar provides 7 stakeholder personas with scoped RBAC permissions and cross
 | **Alex Mercer** | **Executive Leadership** | Portfolio steer, cross-functional approval queue sign-offs (`/functions`), high-impact escalations, and executive briefing. |
 | **System Administrator** | **Platform Admin** | Ingestion health, source connector telemetry, model parameters, cache eviction, and audit log inspection. |
 
-> **Persona Selection**: Navigate to `http://localhost:3000/login` to use the interactive 3D-tilt **ProfileCard** interface and one-click quick-fill demo persona buttons. Demo credentials are provided separately in the hackathon submission package.
+> **Persona Selection**: Navigate to `http://localhost:3000/login` to use the interactive 3D-tilt **ProfileCard** interface and one-click quick-fill demo persona buttons. Demo credentials are configured in `.env.example` and `backend/app/core/config.py`.
 
 ---
 

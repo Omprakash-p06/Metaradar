@@ -454,7 +454,7 @@ def create_presentation():
     tf8.margin_left = tf8.margin_top = tf8.margin_right = tf8.margin_bottom = 0
 
     p_rd = tf8.paragraphs[0]
-    p_rd.text = "POST-HACKATHON 4-MILESTONE ROADMAP"
+    p_rd.text = "ENTERPRISE 4-MILESTONE ROADMAP"
     p_rd.font.bold = True
     p_rd.font.size = Pt(11.5)
     p_rd.font.color.rgb = HIGHLIGHT_CYAN
