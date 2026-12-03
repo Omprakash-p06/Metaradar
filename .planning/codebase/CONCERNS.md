@@ -1,278 +1,288 @@
+---
+last_mapped_commit: 6ae5eed54790f275b48bebadf43b28acbb305bb6
+last_mapped_at: 2026-12-03
+---
 # Codebase Concerns
 
-**Analysis Date:** 2026-10-02
-
-## Risk Table
-
-| Severity | Area | Evidence path | Mitigation hint |
-|----------|------|---------------|-----------------|
-| **Critical** | `clinical_trials` connector performs **no PII scrubbing** — persists verbatim `study` object and `brief_summary` to `raw_signals_bronze`, unlike all 7 other connectors | `backend/app/connectors/clinical_trials.py:239-276` (no `PIIPHIScrubber` import), vs `backend/app/connectors/pubmed.py:193-219` | Import and apply `PIIPHIScrubber.scrub()` to `brief_summary` and to free-text fields inside `study`; either scrub or stop persisting the whole verbatim object |
-| **High** | `pii_scrubbed: True` is a **hardcoded literal** in 7 connectors — the scrubber's actual `has_pii` return value is discarded (`scrubbed, _, _ = ...`) | `backend/app/connectors/pubmed.py:219`, `newsapi.py:237`, `fda.py:240`, `ema.py:173`, `biopharma_dive.py:164`, `fierce_pharma.py:163`, `et_pharma.py:163` | Bind the real value: `scrubbed, has_pii, _ = ...` then set `"pii_scrubbed": not has_pii` (or expose match counts). The UI badge in `frontend/components/common/EvidenceDrawer.tsx:218` currently renders a constant |
-| **High** | `GrokProvider` gates on classification but **never runs `PIIPHIScrubber` on evidence**, unlike `GeminiProvider` which scrubs and raises on detection — asymmetric privacy enforcement on the same egress path | `backend/app/providers/grok.py:152-168` vs `backend/app/providers/gemini.py:245-251` | Add the identical scrub-and-raise loop to `GrokProvider.generate_intelligence()`; add a `test_privacy_boundary.py` case asserting Grok rejects a PII-bearing `PUBLIC` payload |
-| **High** | Plaintext demo credentials ship in source with usable defaults; the production guard does **not** check them | `backend/app/core/config.py:35-49` (8 × `DEMO_PASSWORD_*`), guard at `config.py:140-149` (checks only `SECRET_KEY`, `DEMO_MODE`, wildcard CORS) | Extend `validate_production_settings()` to reject default `DEMO_PASSWORD_*` values, `DEMO_MODE` already covered, and localhost `DATABASE_URL`/`REDIS_URL` when `is_production` |
-| **High** | Model/algorithm **misattribution** — `DegradedProvider` reports `model="facebook/bart-large-cnn"` while performing string truncation, and the red-team engine is documented as BART zero-shot NLI but is a 19-rule keyword registry | `backend/app/providers/degraded.py:41-50` (no model is loaded), `backend/app/services/redteam.py:6-28` (`REDTEAM_RULES` A–S, `confidence_type="nli_heuristic"`) | Rename to an honest label (e.g. `model="truncation_v1"`, `mode="extractive_truncation"`) or implement the real model. Fabricated model identity contradicts the no-fabricated-telemetry rule |
-| **Medium** | `run.py` **always binds `$PORT` even when `alembic upgrade head` fails**, so a misconfigured deploy serves traffic against an unmigrated schema while `/api/v1/health` reports healthy | `backend/run.py:14-30` (`check=False`, warning only) | Surface migration state through `/api/v1/health/ready` (fail readiness, not liveness) so Render drains the instance instead of silently serving a stale schema |
-| **Medium** | Persistence failures are swallowed — `except Exception` + `logger.warning` inside upsert loops means a run can report `status="completed"` with a non-zero `signals_created` while rows were never written | `backend/app/workflows/runner.py` (development, signal, confluence loops), `backend/app/connectors/base.py:397-429` | Catch `SQLAlchemyError`/`IntegrityError` specifically and append to `state["errors"]`; the runner already has an `errors` channel feeding `pipeline_runs.errors_count` |
-| **Medium** | In-memory rate limiting is **per-process** — `_rate_buckets` / `_auth_rate_buckets` are module-level dicts, so limits do not hold across concurrent Render instances | `backend/app/api/deps.py:_rate_buckets`, `_auth_rate_buckets` | Move to Redis (already optional and used for locks) with a Postgres fallback; document the limitation if multi-instance is not intended |
-| **Medium** | Unbounded memory growth in the rate-limit buckets — keys are never evicted, so every distinct client IP accumulates a list for the process lifetime | `backend/app/api/deps.py` (`_rate_buckets[client]` assignment on every request) | Prune empty/stale keys on write, or bound the dict (e.g. `cachetools.TTLCache`) |
-| **Medium** | Documentation materially misstates the stack | `README.md` claims `sentence-transformers` (actual: `fastembed`), `BART-Large-MNLI` zero-shot NLI (actual: rule registry), `186 tests` (actual: 219 test functions) | Regenerate the README claims from CI output, or drop numbers that are not auto-derived |
-| **Medium** | `metaradar.tsx` (2,612 lines) is the **only file exempted** from the banned-class style gate, so it is the one place raw `slate-*`/hex colors can accumulate | `scripts/check-banned-classes.mjs` (`if (filePath.endsWith('metaradar.tsx')) continue`) | Extract the shell into `frontend/components/shell/` sub-components and delete the exemption |
-| **Medium** | Third-party branding residue survived the "purge all Novo Nordisk" commit | `docs/NN GBS Hackathon 2026 — Kick-off.pptx` still present and still contains "Novo Nordisk"; `README.md` retains 3 hackathon references (commits `e3b93ff` claimed the purge) | Delete/rewrite the deck and README section; add a CI `grep` gate so the purge is enforceable rather than one-off |
-| **Medium** | Dual PII label conventions for the same condition — `CONFIDENTIAL` from the scrubber vs `PATIENT_IDENTIFIABLE` at the Athena boundary | `backend/app/services/pii.py:71` (`classify_payload` → `CONFIDENTIAL`), `backend/app/api/v1/endpoints/signals.py:1654` (`PATIENT_IDENTIFIABLE`) | Both are correctly blocked today, but converge on one blocked label so a future allow-list edit cannot open the other |
-| **Medium** | Un-promoted bronze rows can accumulate forever — a row whose silver persistence fails permanently is retried on every run and never promoted | `backend/app/workflows/runner.py` (promotion filters `failed_signal_ids`; deliberate, per the inline comment) | Add an attempt counter and a dead-letter state after N failures, or a retention job keyed on `RAW_SIGNAL_RETENTION_DAYS` (already defined but not enforced) |
-| **Medium** | Optional dependency not declared — `GemmaProvider` opportunistically uses `llama-cpp-python`, which is absent from `requirements.txt` | `backend/app/providers/gemma.py:1-50`, `backend/requirements.txt` | Declare it as an optional extra (`pip install metaradar[gguf]`) or document the Ollama-only path as the supported one |
-| **Medium** | No Python linter, formatter, or static type checker — backend has zero automated static analysis | no `ruff`/`black`/`mypy` config; `backend/requirements.txt` | Add `ruff` (lint + format) and run it in CI alongside pytest; the codebase already reads as if it were formatted |
-| **Medium** | Engineered standards exist in two mirrored copies that can drift | `docs/rules/*` and `.agents/rules/*` (11 identical filenames) | Keep one canonical directory and symlink/reference the other, or add a CI diff check |
-| **Low** | Generated contract duplication — the canonical TypeScript contract is a string template inside a Python script, and CI only diffs the emitted file | `scripts/export_openapi.py:117-124`, `frontend/types/api.ts` | Acceptable as a deliberate drift gate; note it in onboarding so contributors do not edit `frontend/types/api.ts` directly |
-| **Low** | Vestigial empty test directory | `backend/tests/` (contains only `__pycache__`) | Delete it to remove an ambiguous second test root |
-| **Low** | Repository directory is named `novonordisk` while all project content is MetaRadar | local path `.../Documents/novonordisk/` | Rename the checkout to avoid confusion in docs and operator runbooks |
+**Analysis Date:** 2026-12-03
 
 ## Tech Debt
 
-**Verbatim upstream payload persistence (`raw_payload`):**
-- Issue: `RawSignalPayload.raw_payload` stores the untouched upstream response — for `clinical_trials` that is the entire API v2 `study` object (`backend/app/connectors/clinical_trials.py:266`), and for `pubmed` a full XML fragment (`pubmed.py:222`).
-- Files: `backend/app/connectors/base.py` (`RawSignalPayload`), `backend/app/models/__init__.py:RawSignalBronze.raw_payload`
-- Impact: bronze growth is unbounded and proportional to upstream payload size, and every unscrubbed field becomes a PII exposure surface. `RAW_SIGNAL_RETENTION_DAYS=30` is defined in `backend/app/core/config.py` but **no enforcement job exists**.
-- Fix approach: implement the retention sweep, and move PII scrubbing to the bronze write boundary (`check_and_persist_bronze` in `backend/app/services/deduplication.py`) so every connector inherits it by construction rather than by convention.
+**God files / oversized modules:**
+- Issue: Several files concentrate too much responsibility, making changes risky and reviews slow.
+- Files:
+  - `frontend/components/metaradar.tsx` (3,140 lines) — shell, navigation, dashboard, KPI, radar, trend chart, and shared primitives (`SectionTitle`, `Card`, `Badge`) all in one file; imported by ~12 other components, so any edit risks the whole UI.
+  - `backend/app/api/v1/endpoints/signals.py` (1,838 lines) — 13 routes (CRUD, review FSM, approvals, overview aggregation, Athena RAG + SSE streaming) in one router module.
+  - `frontend/lib/api.ts` (1,144 lines) — every API call plus cold-start retry logic, SSE parsing, and CSRF handling.
+  - `backend/app/db/seed.py` (1,107 lines), `frontend/components/signals/SignalDetailWorkspace.tsx` (1,086 lines).
+- Impact: High blast radius per change; merge conflicts; hard to test in isolation.
+- Fix approach: Extract UI primitives from `metaradar.tsx` into `frontend/components/ui/` (they are already imported as named exports); split `signals.py` into `signals_crud.py`, `signal_reviews.py`, `athena.py`; move cold-start/retry helpers out of `api.ts` into `frontend/lib/http.ts`.
 
-**Compatibility shims accumulating:**
-- Issue: `IntelligenceState = MetaRadarState` (`backend/app/workflows/state.py`), `hash_session_token = hash_token` (`backend/app/core/security.py`), `getOverview = fetchOverview` and many `fetchX/getX` aliases (`frontend/lib/api.ts`), plus legacy `ScoreBreakdown` fields (`impact`, `urgency`, `evidence_strength`, `strategic_relevance`, `routing_relevance`, `total_score`) in `frontend/types/api.ts`.
-- Files: as listed above
-- Impact: two names for one concept invites divergent edits, and the legacy score fields can be read by components that should use the 4-factor model.
-- Fix approach: sweep aliases with `grep -rn` for each symbol, migrate callers, delete the alias. Do it per-symbol in small commits.
+**Unused security dependencies (dead code that looks like protection):**
+- Issue: `backend/app/api/deps.py` defines `require_role` (line 154), `require_mutation_auth` (line 211), and `mutation_rate_limit` (line 225), but none are referenced by any router in `backend/app/api/v1/endpoints/`. RBAC is instead hand-rolled inline (e.g. `resolve_signal_approval` at `backend/app/api/v1/endpoints/signals.py:926-934`).
+- Impact: Readers assume middleware-level protection exists; it does not. A future endpoint that adds `require_role` will behave differently from inline checks.
+- Fix approach: Either wire `require_role`/`mutation_rate_limit` into routers as the single RBAC/rate-limit path and delete inline role checks, or delete the unused deps to stop implying coverage.
 
-**Docstring/implementation drift on pipeline node count:**
-- Issue: `PipelineRunner` docstrings say "10-node" while the graph wires 11 nodes, and `MetaRadarState`'s docstring also says "10-node".
-- Files: `backend/app/workflows/runner.py:31-60`, `backend/app/workflows/state.py:26-30`
-- Impact: planner/executor agents keying off these comments will reason about the wrong graph.
-- Fix approach: correct the docstrings to 11 and reference `backend/app/workflows/graph.py` as the source of truth.
+**In-process rate limiting:**
+- Issue: `_rate_buckets` / `_auth_rate_buckets` are module-level dicts in `backend/app/api/deps.py:24-25`. They reset on restart, are not shared across workers, and bucket keys (client IPs) are never evicted.
+- Impact: Limits are advisory only in production; unbounded key growth is a slow memory leak.
+- Fix approach: Move to Redis (already optional in the stack — `REDIS_URL`) or a bounded LRU with periodic pruning.
 
-**Duplicated `sys.path` bootstrap in 36 test modules:**
-- Issue: every test file repeats `base_dir = Path(__file__).resolve().parents[1]; sys.path.insert(0, str(base_dir / "backend"))`.
-- Files: all `tests/test_*.py`
-- Impact: pure repetition; `pytest.ini` already sets `pythonpath = backend .`, so the preamble is redundant when run via pytest.
-- Fix approach: rely on `pytest.ini` and remove the preamble, or centralize in `tests/conftest.py`.
+**Dead retention config:**
+- Issue: `settings.RAW_SIGNAL_RETENTION_DAYS` (`backend/app/core/config.py:145`) and `IngestionService.prune_expired_bronze` (`backend/app/services/ingestion.py:229`) exist, but nothing calls the pruner (no scheduler job, no endpoint).
+- Impact: `raw_signals_bronze` grows without bound; documented retention policy is not enforced.
+- Fix approach: Schedule `prune_expired_bronze()` in `backend/app/services/scheduler.py` daily cycle.
+
+**Dual lockfiles + non-reproducible installs:**
+- Issue: `frontend/package-lock.json` (npm) and `frontend/pnpm-lock.yaml` (pnpm) both exist; `package.json` declares `packageManager: pnpm@9.15.5`. CI runs `pnpm install --frozen-lockfile=false` (`.github/workflows/ci.yml:98`) and `netlify.toml` sets `PNPM_FLAGS = "--frozen-lockfile=false"`.
+- Impact: CI/Netlify can silently resolve different dependency versions than local — the classic "works in CI, breaks in prod" vector.
+- Fix approach: Delete `frontend/package-lock.json`, switch both CI and Netlify to `--frozen-lockfile` (or `pnpm install --frozen-lockfile`), and pin Node (Netlify says `NODE_VERSION=20`, CI uses Node 22, `package.json` engines say `>=20.9.0`).
+
+**Weak contract-drift pytest:**
+- Issue: `tests/test_contract_drift.py` only asserts that a handful of `export interface X` strings exist in `frontend/types/api.ts` — it does not diff schemas field-by-field. The real drift gate is the CI step `python scripts/export_openapi.py && git diff --exit-code frontend/types/api.ts` (`.github/workflows/ci.yml:74-79`).
+- Impact: `pytest` alone reports "contract sync PASS" while real drift can exist; local verification is misleading.
+- Fix approach: Have the pytest invoke `scripts/export_openapi.py` logic and compare parsed schemas, or clearly document that the pytest is a smoke check only.
+
+**Broad `except Exception` in endpoint handlers:**
+- Issue: `backend/app/api/v1/endpoints/feedback.py` wraps every handler in `try/except Exception` returning generic 500s (lines 30-43, 101-111, 147-157); `backend/app/api/v1/endpoints/search.py:61-67` catches all exceptions as 503. Many connectors use `except Exception as e:  # noqa: BLE001` (e.g. `backend/app/connectors/fda.py:143`).
+- Impact: Programming errors (AttributeError, TypeError) become indistinguishable from infrastructure failures; masks real bugs behind "Failed to record stakeholder feedback."
+- Fix approach: Catch domain-specific exceptions (`SearchError` is already handled separately in `search.py`); let unexpected exceptions hit the global handler in `backend/app/main.py:94` which logs with structlog.
 
 ## Known Bugs
 
-**Score/priority derivation can silently mismatch between writer and reader:**
-- Symptoms: `PipelineRunner` persists `priority` from `score_breakdown["priority_level"]` when available, otherwise from `sig["priority"]`, otherwise `"MEDIUM"`. `frontend/lib/mappers.ts` derives `scoring_status` from the presence of `score_breakdown` instead.
-- Files: `backend/app/workflows/runner.py` (priority resolution block), `frontend/lib/mappers.ts:161`, `backend/app/api/v1/endpoints/signals.py:70-79`
-- Trigger: a signal persisted with a `score_breakdown` that lacks `priority_level` but carries a legacy numeric `priority`.
-- Workaround: none needed in the demo path; the deterministic scorer always emits `priority_level`.
-- Note: `tests/test_provenance.py:89,125` pins the `computed`/`not_computed` behaviour, so this is guarded for the covered path only.
+**Client-IP rate limiting is wrong behind the Render proxy:**
+- Symptoms: Auth rate limit (`AUTH_RATE_LIMIT_PER_MINUTE=5`, `backend/app/core/config.py:75`) is keyed on `request.client.host` (`backend/app/api/deps.py:73`), with no `X-Forwarded-For` handling anywhere (`grep X-Forwarded-For backend/` → no matches).
+- Files: `backend/app/api/deps.py:68-83`, `backend/app/api/deps.py:225-239`
+- Trigger: On Render (`render.yaml`), every request appears to come from the same proxy IP → all users share one 5-login-per-minute bucket, so a handful of failed logins can lock out every user; conversely with a spoofable client IP the limit is bypassable.
+- Workaround: None in code. Fix: honor `X-Forwarded-For` only from trusted proxies, or rate-limit per session/account.
 
-**Onboarding docs and reality diverge on how to run the frontend:**
-- Symptoms: `README.md` shows `npm`/`pnpm` interchangeably, but the project is pnpm-locked (`frontend/packageManager: pnpm@9.15.5`) while `netlify.toml` sets `--frozen-lockfile=false`.
-- Files: `README.md`, `frontend/package.json:6`, `netlify.toml:7-9`
-- Trigger: a contributor running `npm install` in `frontend/` produces a divergent tree.
-- Workaround: always use `pnpm`.
+**CSRF validation enforced on exactly one route:**
+- Symptoms: `require_csrf` is applied only to `POST /auth/logout` (`backend/app/api/v1/endpoints/auth.py:238`). All other mutating endpoints (`/signals/{id}/review`, `/signals/{id}/request-approval`, `/signals/{id}/resolve-approval`, `/feedback`, `/pipeline/run`, `/ingestion/run`, `/cache/clear`) validate the session cookie but never validate the `X-CSRF-Token` that `frontend/lib/api.ts:267-274` dutifully sends.
+- Files: `backend/app/api/deps.py:166-208` (implementation), `backend/app/api/v1/endpoints/signals.py:673-681, 795-803, 921-930`
+- Trigger: Production runs `SESSION_COOKIE_SAMESITE=none` (`render.yaml`), i.e. cookies are sent cross-site — exactly the configuration where CSRF matters. A malicious page can POST to `/api/v1/signals/{id}/review` with the victim's session cookie.
+- Workaround: None. Fix: apply `Depends(require_csrf)` to every mutating route (router-level `dependencies=[Depends(require_csrf)]` on the signals/feedback/pipeline/ingestion/cache routers).
+
+**Config file loads `.env` from four candidate paths including CWD-relative:**
+- Symptoms: `Settings` (`backend/app/core/config.py:9-14`) loads `ROOT/.env`, `backend/.env`, `.env`, `../.env` in order.
+- Files: `backend/app/core/config.py:9-14`
+- Trigger: Running from a different working directory silently picks a different `.env`, producing "works on my machine" config divergence.
+- Workaround: Always launch via `python start.py` / `backend/run.py`. Fix: resolve only root-anchored paths.
 
 ## Security Considerations
 
-**Privacy gate coverage is uneven across egress paths:**
-- Risk: the gate is only as strong as its weakest provider. `GeminiProvider` scrubs evidence and raises on PII; `GrokProvider` does not scrub at all (`backend/app/providers/grok.py:152-168`). Both are enabled by the same `AI_PROVIDER`/`ENABLE_GROK_FALLBACK` settings.
-- Files: `backend/app/providers/factory.py`, `gemini.py`, `grok.py`, `backend/app/services/pii.py`
-- Current mitigation: classification allow-list (`PUBLIC`/`SYNTHETIC` only) is enforced in both providers, so `CONFIDENTIAL`/`PATIENT_IDENTIFIABLE` payloads are blocked. But a mislabeled payload — the exact failure the scrubber exists to catch — reaches xAI unredacted.
-- Recommendations: replicate the scrub-and-raise loop in `GrokProvider`; add a shared `_assert_scrubbed(evidence)` helper in `backend/app/providers/base.py` so no future provider can skip it; extend `tests/test_privacy_boundary.py` with a Grok PII-bearing `PUBLIC` case.
+**Unauthenticated mutating endpoints (highest priority):**
+- Risk: Anyone who can reach the API can trigger expensive operations and destroy cache state without a session.
+- Files:
+  - `backend/app/api/v1/endpoints/pipeline.py:18-25` — `POST /pipeline/run` (full LangGraph pipeline, no auth)
+  - `backend/app/api/v1/endpoints/ingestion.py:41-46, 61-66` — `POST /ingestion/run`, `POST /ingestion/sync-live` (live external API calls + pipeline, no auth)
+  - `backend/app/api/v1/endpoints/cache.py:16-17` — `POST /cache/clear` runs `flushdb()` on Redis, no auth
+  - `backend/app/api/v1/endpoints/feedback.py:23-29, 69-74, 136-142` — feedback/recalibration writes, no auth
+- Current mitigation: None on these routes. `require_mutation_auth` (`backend/app/api/deps.py:211`) exists but is unused and is itself a no-op unless `METARADAR_API_KEY` is set.
+- Recommendations: Add `Depends(get_current_user)` + `Depends(require_csrf)` + `Depends(mutation_rate_limit)` to all POST routes above; restrict `POST /cache/clear` to ADMIN.
 
-**Unscrubbed clinical-trial text enters the system at the source:**
-- Risk: `clinical_trials` is the highest-volume connector and the only one that never scrubs. Trial `brief_summary` and the verbatim `study` object can contain site contact names, emails, and investigator names.
-- Files: `backend/app/connectors/clinical_trials.py:239-276`
-- Current mitigation: none at the connector. Downstream `node_validate` does not re-scrub either — `PIIPHIScrubber` is invoked by connectors and by the provider boundary, not by the pipeline.
-- Recommendations: scrub at `check_and_persist_bronze()` so it is structurally impossible to bypass; add an ingestion test asserting no email-shaped string survives in `raw_signals_bronze` for the `clinical_trials` source.
+**Unauthenticated read of sensitive intelligence:**
+- Risk: `GET /signals/{signal_id}`, `GET /signals/{signal_id}/audit-history`, `GET /signals/{signal_id}/decision-object`, `GET /overview` (`backend/app/api/v1/endpoints/signals.py:627-628, 1048-1049, 1167-1168, 1292-1293`) have no `get_current_user` dependency, while sibling list routes do (`signals.py:418, 515, 574`). Audit trails (who reviewed what, WORM log contents) are exposed anonymously.
+- Current mitigation: Partial — list endpoints require auth, detail/audit/overview do not.
+- Recommendations: Apply `get_current_user` uniformly; if anonymous demo browsing is required, gate audit-history and decision-object behind auth explicitly.
 
-**Production guard is narrower than the risk surface:**
-- Risk: `validate_production_settings()` checks three conditions. A production deploy with default demo passwords, or a `DATABASE_URL` still pointing at localhost, passes the guard.
-- Files: `backend/app/core/config.py:140-149`
-- Current mitigation: the guard does run at startup (`backend/app/main.py:lifespan`) and Render supplies `APP_ENV=production`, `DEMO_MODE=false`, and a generated `SECRET_KEY`.
-- Recommendations: also reject any `DEMO_PASSWORD_*` equal to its default, reject `localhost`/`127.0.0.1` in `DATABASE_URL`/`REDIS_URL`, and require `CORS_ORIGINS` to be non-empty under production.
+**Unauthenticated LLM endpoints (cost + abuse):**
+- Risk: `POST /athena` and `POST /athena/stream` (`backend/app/api/v1/endpoints/signals.py:1539-1540, 1641-1642`) have no auth dependency. With `AI_PROVIDER=gemini` (`render.yaml`), anonymous callers consume the Gemini quota and can probe the prompt pipeline. Privacy gate (`backend/app/providers/gemini.py:78-95`) still blocks non-PUBLIC payloads, so data leakage is mitigated, but cost/DoS is not.
+- Recommendations: Require session auth (or `require_mutation_auth`) and add per-IP rate limiting on Athena routes.
 
-**Audit trail exists but has no external anchoring:**
-- Risk: `audit_log` is append-only (ORM events + a PostgreSQL trigger), but a database-level actor with DDL rights could drop the trigger. There is no hash chain, WORM export, or external sink.
-- Files: `backend/app/models/__init__.py` (`block_audit_log_update`/`block_audit_log_delete`), `backend/alembic/versions/014_auditlog_user_correlation.py`
-- Current mitigation: strong in-database immutability; `tests/test_security.py` (16 cases) exercises it.
-- Recommendations: out of scope for a prototype, but note it in `docs/9_RISK_AND_GUARDRAILS.md` — the README currently implies a stronger guarantee than a single trigger provides.
+**Hardcoded demo credentials committed to the repository:**
+- Risk: `backend/app/core/config.py:67-74` contains default demo passwords (`MedAffairs2026!`, `Admin2026!`, `Leader2026!`, …) and `DEMO_MODE: bool = True` is the default (`config.py:64`). `tests/test_login_credentials.py` pins these values.
+- Files: `backend/app/core/config.py:64-74`, `backend/app/services/auth_service.py:71-81`
+- Current mitigation: `validate_production_settings()` (`backend/app/core/config.py:182-193`) refuses to boot in `APP_ENV=production` with `DEMO_MODE=true`; `render.yaml` sets `DEMO_MODE=false`. Auto-seed is gated by `DEMO_MODE` (`auth_service.py:88`).
+- Recommendations: Any environment that is not a controlled demo must set `DEMO_MODE=false`; consider non-default random demo passwords so a misconfigured deploy does not ship known credentials.
 
-**Demo mode is on by default in source:**
-- Risk: `DEMO_MODE: bool = True` and `DEMO_AUTO_SEED_USERS: bool = True` are the defaults, so a forgotten env var enables `/auth/demo-login` and seeds 8 users with known passwords.
-- Files: `backend/app/core/config.py:35-49`
-- Current mitigation: the production guard raises if `DEMO_MODE` is true under production.
-- Recommendations: flip the defaults to `False` so safety is opt-out rather than opt-in.
+**Default secrets in code:**
+- Risk: `SECRET_KEY: str = "dev-secret-change-in-production"` (`backend/app/core/config.py:59`) and `DATABASE_URL` default with password `metaradar_pass` (`config.py:31`) are committed.
+- Current mitigation: Production boot guard rejects the default `SECRET_KEY` (`config.py:188-189`); `render.yaml` uses `generateValue: true` for `SECRET_KEY`.
+- Recommendations: Keep the guard; never deploy without overriding `DATABASE_URL`.
+
+**CSP allows inline scripts:**
+- Risk: `Content-Security-Policy: script-src 'self' 'unsafe-inline'` in `backend/app/core/middleware.py:85-93` substantially weakens XSS defense.
+- Recommendations: Move to nonce-based CSP or `'unsafe-inline'` removal once Next.js inline script needs are handled; note the frontend also ships its own headers via `netlify.toml` (two header sources can diverge — Netlify headers do not include CSP).
+
+**`.env` present at repo root:**
+- Note: `/home/omprakash/Documents/Metaradar/.env` exists (contents not read). It is correctly gitignored (`.gitignore` lines `*.env` with `!.env.example`) and `git ls-files` shows only `.env.example` tracked — no secret leak detected in version control.
+
+**No `TODO`/`FIXME`/`HACK` markers:**
+- Note: `grep -rn "TODO|FIXME|HACK|XXX"` across `backend/` and `frontend/` source returns zero matches. Debt in this repo is structural, not annotated.
 
 ## Performance Bottlenecks
 
-**Synchronous migration subprocess on the request-serving path:**
-- Problem: `backend/run.py` blocks startup on `subprocess.run([... "alembic", "upgrade", "head"])`, and on Render's free tier this competes with the 60 s health-check window.
-- Files: `backend/run.py:14-30`
-- Cause: migrations are coupled to process start rather than a release/deploy step (`render.yaml` previously used `preDeployCommand`, removed in commit `0f5b0b9` for free-tier compatibility).
-- Improvement path: move migrations to CI/CD or a one-shot job, or make the start path async and gate readiness on completion.
+**`GET /overview` N+1 queries:**
+- Problem: The dashboard endpoint issues one `COUNT` query per development (10 max) and one `SELECT` per confluence (10 max) inside Python loops.
+- Files: `backend/app/api/v1/endpoints/signals.py:1315-1335` (per-development count loop), `signals.py:1338-1356` (per-confluence signal query loop)
+- Cause: Two loops each execute `await db.execute(...)` per row instead of grouped aggregates.
+- Improvement path: Single `GROUP BY development_id` aggregate for counts and one batched query for confluence signals; the endpoint already reports its own `latency_ms` (`signals.py:1366`), so the win is measurable.
 
-**Embedding inference is CPU-bound and serialized:**
-- Problem: `fastembed` ONNX inference runs on the default executor; `PipelineRunner` awaits `embedding_service.embed_signal()` per signal, sequentially.
-- Files: `backend/app/services/embeddings.py`, `backend/app/workflows/runner.py` (per-signal embedding loop)
-- Cause: one `run_in_executor` call per signal rather than batched `embed(texts, batch_size=32)`; the service exposes batching, the runner does not use it.
-- Improvement path: collect signal texts and call the batched path once per run; the `batch_size` parameter already exists in `_embed_sync`.
+**Athena evidence retrieval runs multiple sequential DB round-trips:**
+- Problem: `_retrieve_athena_evidence` (`backend/app/api/v1/endpoints/signals.py:1420`) does embedding + vector search + a broad fallback query (`.limit(5)` at line 1511) before streaming; blocking `run_in_executor` embedding calls (`backend/app/services/embeddings.py:84,92`) occupy a default executor thread per request.
+- Cause: Default ThreadPoolExecutor shared with all other `run_in_executor` work (also used by `backend/app/providers/gemma.py:218,241`).
+- Improvement path: Dedicated bounded executor for embeddings/LLM; cap `top_k` and reuse the query embedding across primary + fallback passes.
 
-**Per-connector DB session and advisory lock churn:**
-- Problem: each worker cycle opens a session for the lock, another inside `IngestionService`, and a third for `next_scheduled_run` persistence (`backend/app/services/scheduler.py`) — three round-trips per connector per interval on 8 connectors.
-- Files: `backend/app/services/scheduler.py`
-- Cause: convenience rather than correctness; the sessions are correctly closed but not reused.
-- Improvement path: consolidate the lock acquisition and telemetry write into the ingestion session where the lock lifetime allows it.
+**Synchronous GGUF generation on the event loop's default executor:**
+- Problem: `_generate_with_local_gguf` (`backend/app/providers/gemma.py:147,241`) runs CPU/GPU-bound local inference via `loop.run_in_executor(None, ...)` — the shared default pool.
+- Cause: No dedicated inference queue; concurrent Athena requests can starve embedding and other executor work.
+- Improvement path: Single-worker inference executor (models are not reentrant anyway) with request queueing.
 
-**Whole-study JSONB writes:**
-- Problem: `clinical_trials` writes the entire API v2 `study` object per row into `raw_signals_bronze.raw_payload` JSONB.
-- Files: `backend/app/connectors/clinical_trials.py:266`
-- Cause: verbatim-persistence requirement (D-23) applied without field pruning.
-- Improvement path: retain verbatim payloads in object storage and keep a reference plus hashed excerpt in Postgres, or prune to the fields the pipeline actually consumes.
+**Scheduler triggers a full pipeline run per connector cycle:**
+- Problem: After every connector run that discovers records, `PipelineRunner.run(batch_size=50)` executes (`backend/app/services/scheduler.py:194-200`) — up to 9 connectors × every 15-60 minutes.
+- Cause: Per-connector pipeline triggering instead of debounced coalesced runs.
+- Improvement path: Coalesce triggers (debounce 5 min) so multiple connectors discovered in the same window share one pipeline run.
+
+**In-memory cold-start retry amplification:**
+- Problem: `apiFetch` retries idempotent GETs 3× with 2s base delay on 502/503/504 (`frontend/lib/api.ts:236-245`), and multiple components mount parallel GETs.
+- Cause: Render free-tier cold start (~50s) means every widget independently retries during the same window.
+- Improvement path: Share a single in-flight warm-up promise (the `coldStartListeners` seam at `api.ts:204-215` already exists — extend it to dedupe retries).
 
 ## Fragile Areas
 
-**`backend/app/api/v1/endpoints/signals.py` (1,826 lines):**
-- Files: `backend/app/api/v1/endpoints/signals.py`
-- Why fragile: the largest module in the repo, mixing signal reads, review-state transitions, approval workflow, audit history, decision-object projection, an executive overview, and three Athena endpoints including SSE. State transitions and RBAC checks are interleaved with query construction.
-- Safe modification: add tests to `tests/test_signals_endpoints.py`, `tests/test_review_state_machine.py`, and `tests/test_approval_workflow.py` first (they are thin — 3, 5, and 4 tests respectively against a 1,826-line module). Extract sub-routers before adding features.
-- Test coverage: `/athena/stream` (line 1630) has **no test**; the decision-object projection (line 1164) and audit-history endpoint (line 1045) are only indirectly covered.
+**Privacy gate (`PIIPHIScrubber` → external providers):**
+- Files: `backend/app/services/pii.py`, `backend/app/providers/gemini.py:78-95`, `backend/app/providers/grok.py:64-94`, `backend/app/api/v1/endpoints/signals.py` (scrub before Athena)
+- Why fragile: This is the HIPAA-adjacent trust boundary; heuristic regex scrubbing has inherent false-negative risk for novel PII formats, and classification defaults to `UNKNOWN` (blocked) only if callers pass classification correctly.
+- Safe modification: Never relax `validate_privacy_gate` to accept `INTERNAL`/`CONFIDENTIAL`; any change to `PIIPHIScrubber.scrub` must keep `tests/test_privacy_boundary.py` and `tests/test_codebase_concerns.py::test_pii_scrubber_clinical_identifiers` green; add fixtures for each new PII pattern.
+- Test coverage: Good — `tests/test_privacy_boundary.py`, `tests/test_codebase_concerns.py`.
 
-**`frontend/components/metaradar.tsx` (2,612 lines):**
-- Files: `frontend/components/metaradar.tsx`
-- Why fragile: owns nav, workspace routing, ⌘K search, ingestion controls, theme, and layout; the style gate exempts it, so it is unconstrained by the project's own color rules.
-- Safe modification: extract one workspace at a time; verify with `pnpm exec tsc --noEmit` and a manual pass over the affected section.
-- Test coverage: **zero** — no component is tested anywhere in the frontend.
+**WORM audit log:**
+- Files: `backend/app/models/` (`AuditLog`), PostgreSQL trigger `block_audit_log_mutation`, enforced in `tests/test_security.py:147-235`
+- Why fragile: Protection is DB-trigger + ORM-event based; a new migration that drops/recreates the trigger, or raw SQL `DELETE`, silently breaks immutability.
+- Safe modification: Never edit historical migrations (`alembic/versions/` has 16 files); verify with `tests/test_security.py::test_audit_log_*` after any schema change.
+- Test coverage: Strong for the trigger; individual endpoints write audit rows in `tests/test_approval_workflow.py`.
 
-**`ProviderFactory.execute_task` fallback chain:**
-- Files: `backend/app/providers/factory.py`
-- Why fragile: a single `try/except Exception` per provider means a programming error (e.g. a `TypeError` in response parsing) silently degrades to the next provider instead of surfacing. The Grok step's guard is a compound boolean (`has_grok_key and (ENABLE_GROK_FALLBACK or LLM_PROVIDER in [...] )`) that is easy to misread and change.
-- Safe modification: `tests/test_provider_matrix.py` (6 tests) and `tests/test_failure_injection.py` (2 tests) are the guard rails — extend them before editing the chain.
-- Test coverage: the chain order is asserted; the *reason* a provider was skipped is not.
+**Review state machine (signal FSM):**
+- Files: `backend/app/api/v1/endpoints/signals.py:352` (`validate_state_transition`), `backend/app/services/review` paths, `tests/test_review_state_machine.py`
+- Why fragile: Transition rules live in an endpoint module rather than the model/service layer; adding a route that mutates status can bypass the FSM.
+- Safe modification: Route all status changes through `validate_state_transition`; add a case to `tests/test_review_state_machine.py` for each new transition.
 
-**`node_synthesize` provider coupling:**
-- Files: `backend/app/workflows/nodes/synthesize.py`
-- Why fragile: it is the only node that crosses into the provider layer, and its output shape must satisfy both `ModelMetadataSchema` and the decision-object projection consumed by the frontend.
-- Safe modification: run `tests/test_intelligence_nodes.py` (17 tests — the largest module) plus `tests/test_provider_matrix.py`.
-- Test coverage: good for the happy path; degraded-mode shape is covered by `tests/test_failure_injection.py`.
+**Contract sync (Pydantic ↔ TypeScript):**
+- Files: `backend/app/schemas/__init__.py` (656 lines), `frontend/types/api.ts`, generator `scripts/export_openapi.py`
+- Why fragile: `frontend/types/api.ts` is generated but also hand-edited risk — the CI gate (`git diff --exit-code`) fails the build on drift, and the pytest gate is only a smoke check (see Tech Debt).
+- Safe modification: Edit Pydantic schemas → run `python scripts/export_openapi.py` → commit both; never hand-edit `frontend/types/api.ts`.
+
+**Startup auto-seed swallows failures:**
+- Files: `backend/app/main.py:48-56` — `except Exception as e: logger.debug("Startup auto-seed skipped/failed: %s", e)`
+- Why fragile: If demo user/source seeding fails, the app boots "healthy" with missing roles/sources; the failure is logged at `debug` level (invisible by default).
+- Safe modification: Raise to `logger.warning`/`error`; add a health check that verifies canonical sources exist.
+
+**Test DB cleanup relies on title patterns:**
+- Files: `tests/conftest.py:24-41` deletes `Signal` rows matching 14 LIKE patterns, swallowing all exceptions.
+- Why fragile: A test that creates a signal with a different title leaks rows into the shared dev DB; `except Exception: pass` hides cleanup failures.
+- Safe modification: New tests must use one of the listed title prefixes or extend the pattern list; prefer per-test transactions long-term.
+
+**ESLint config is minimal and excludes a path that no longer exists:**
+- Files: `frontend/eslint.config.mjs` — only `@next/next` plugin rules; `ignores` includes `src/` (legacy tree already removed per `docs/audits/CONCERNS_VERIFICATION_MATRIX.md` H-FE1).
+- Why fragile: No `typescript-eslint` rules — type-unsafe patterns (`any` in 15 files, ~20 in `frontend/lib/api.ts`) pass lint. The banned-classes gate (`scripts/check-banned-classes.mjs`) explicitly skips `metaradar.tsx` (`file !== 'metaradar.tsx'`), the largest styling consumer.
+- Safe modification: When touching lint config, add `typescript-eslint` recommended rules gradually (many existing `any` hits will need cleanup first); do not remove `check:banned-classes` from CI.
 
 ## Scaling Limits
 
-**Ingestion concurrency:**
-- Current capacity: hard cap of 4 simultaneous connectors (`_global_connector_semaphore = asyncio.Semaphore(4)` in `backend/app/services/scheduler.py`) against 8 connectors, so at most half run concurrently.
-- Limit: the cap is a module constant, not a setting, and does not account for Render free-tier CPU (0.1 vCPU class).
-- Scaling path: expose as `SCHEDULER_MAX_CONCURRENT_CONNECTORS` and size per deployment tier.
+**Render free tier (backend):**
+- Current capacity: Single free instance, 50s cold start, `REDIS_URL=""` (empty in `render.yaml`) — all rate limiting, caching, and scheduler state are per-process in-memory.
+- Limit: Multiple workers or a second instance would duplicate scheduler work (mitigated only by `pg_try_advisory_lock`, `backend/app/db/session.py:43-58`) and split rate-limit buckets; `flushdb()`-style cache ops become no-ops.
+- Scaling path: Provide `REDIS_URL`, move rate limiting/caching to Redis, run ≥2 instances only after scheduler lock + rate-limit store are externalized.
 
-**Pipeline batch size:**
-- Current capacity: `batch_size=50` per run, hardcoded at both call sites (`backend/app/services/scheduler.py` and the pipeline endpoint).
-- Limit: a single unpromoted backlog larger than 50 drains at one batch per connector cycle (15–60 min), so a cold start against thousands of bronze rows takes many hours.
-- Scaling path: make batch size a setting and loop until the backlog is empty, bounded by a wall-clock budget.
+**Supabase free-tier database auto-pause:**
+- Current capacity: Pauses after 7 inactivity days; `backend/app/db/session.py:48-58` and `backend/app/api/v1/endpoints/health.py:54-68` handle failures with diagnostic messages.
+- Limit: First request after pause fails (cold DB) — the global handler maps DB errors to 503 with guidance (`backend/app/main.py:104-114`), but the background scheduler jobs will count failures and back off (`SCHEDULER_FAILURE_THRESHOLD=3`, `config.py:175`).
+- Scaling path: Health-check warm-up ping on a cron; keep backoff behavior (it already exists) as the safety net.
 
-**Rate limiter memory:**
-- Current capacity: one list entry per client IP, retained for the process lifetime.
-- Limit: unbounded dict growth under distributed traffic; no eviction path.
-- Scaling path: TTL cache or Redis-backed counters (see the risk table entry).
+**NewsAPI free tier:**
+- Current capacity: 100 requests/day, enforced by quota governor in `backend/app/services/scheduler.py:153-163` (skips cycle when `quota_remaining < 15`, 90-min forced backoff).
+- Limit: Documented in `docs/rules/METARADAR_MASTER_PLAN_v5.0.md` §11.1 — demo/testing only; 24h article delay.
+- Scaling path: Paid plan or alternative wire sources; current governor is the correct mitigation.
 
-**Single-instance assumptions:**
-- Current capacity: PostgreSQL advisory locks provide correct cross-instance mutual exclusion for the scheduler, and Redis is available when configured.
-- Limit: production deliberately sets `REDIS_URL=""` (`render.yaml`), so the lock path falls back to Postgres; rate-limit state and the `SourceScheduler._instance` singleton are process-local, so horizontal scaling would need both revisited.
-- Scaling path: keep the scheduler single-instance by design (document it), and move rate limiting to shared storage before adding replicas.
+**Local LLM hardware (RTX 3050, 4GB VRAM):**
+- Current capacity: Gemma 3 4B Q4 (~2.6 GB) + KV cache; fallback chain Gemma → Grok (if enabled) → BART degraded (`backend/app/providers/factory.py`).
+- Limit: Documented in Master Plan §11.2 — inference may fail to initialize under context pressure; single-queue executor (see Performance) will serialize concurrent Athena requests.
+- Scaling path: Keep degraded BART path; do not assume concurrent local inference throughput.
 
 ## Dependencies at Risk
 
-**`llama-cpp-python` (undeclared, optional):**
-- Risk: `GemmaProvider` imports it opportunistically. It is absent from `backend/requirements.txt`, so the local-GGUF path works on a developer machine and not in CI or on Render.
-- Impact: silent capability divergence — the same code path behaves differently per environment with no error until synthesis is attempted.
-- Migration plan: declare an optional extra, or drop the GGUF path and standardize on Ollama (`OLLAMA_HOST`) as the single local inference mechanism.
+**`pnpm install --frozen-lockfile=false` (CI + Netlify):**
+- Risk: Dependency drift between lockfile and installed tree — builds are not reproducible.
+- Impact: A breaking transitive release can fail the next deploy with no code change.
+- Migration plan: Switch to frozen lockfile; delete `frontend/package-lock.json`; align Node 20/22.
 
-**`fastembed` pinned to a model revision:**
-- Risk: `EMBEDDING_MODEL_REVISION` is pinned in `backend/app/core/config.py` and stamped onto every signal row as `embedding_model_version`. Changing the revision invalidates stored vectors.
-- Impact: embeddings from two revisions are not comparable, but nothing prevents mixed-revision rows in `signals.embedding`.
-- Migration plan: add a backfill gate that refuses to score novelty across mismatched `embedding_model_version` values; `backend/app/services/embeddings_backfill.py` exists and is the natural home.
+**Dual package managers in `frontend/`:**
+- Risk: `package-lock.json` and `pnpm-lock.yaml` disagree (different mtimes/sizes); contributors running `npm install` corrupt the intended tree.
+- Impact: "It builds on my machine" divergence.
+- Migration plan: Remove `package-lock.json`; add `packageManager` enforcement (already declared — enforce with `corepack enable` in CI).
 
-**`@designcodeio/threeui` and `shadcn` at caret ranges:**
-- Risk: `^1.0.0` / `^4.8.0` on UI packages while `next`, `react`, and `typescript` are pinned.
-- Impact: a UI-library minor bump can break the star-portal effects (`frontend/components/effects/star-portal/`) with no type signal.
-- Migration plan: no tests cover these components; pin exactly (as `typescript` already is) or add a smoke render test.
+**Pinned-but-aging AI stack (`langgraph>=0.2.0`, `fastembed>=0.4.0`):**
+- Risk: Lower-bound-only pins in `backend/requirements.txt` mean CI resolves latest on every run (no lockfile for Python either — no `requirements.lock`/`poetry.lock`).
+- Impact: Same drift class as frontend; a langgraph major could break `backend/app/workflows/runner.py` silently.
+- Migration plan: Generate and commit a pinned lock (`pip-compile` or `uv pip compile`).
 
-**No error-tracking dependency at all:**
-- Risk: neither Sentry nor any equivalent is present, and the only telemetry is structured stdout.
-- Impact: production failures on Render are visible only in log scraping; there is no alerting on `errors_count` or on the scheduler's `consecutive_failures`.
-- Migration plan: add `sentry-sdk` with a structlog processor, or wire an alert on the existing `/api/v1/scheduler` and `/api/v1/health/connectors` signals.
+**`skipLibCheck: true` + `strict: true` (`frontend/tsconfig.json`):**
+- Risk: Third-party `.d.ts` errors hidden; strictness still enforced for own code (good).
+- Impact: Type errors in dependency surfaces surface only at runtime.
+- Migration plan: Acceptable tradeoff; revisit if upgrading Next/React major versions.
+
+**Free-tier external APIs (NewsAPI, openFDA, PubMed, ClinicalTri.gov, Gemini):**
+- Risk: Quota/availability changes break ingestion silently; connectors isolate failures per-profile (`noqa: BLE001` handlers) but surface status only via `SourceHealthLog`.
+- Impact: Dashboard shows stale signals without operator action.
+- Migration plan: Already mitigated by quota governor + connector health endpoints (`GET /health/connectors`); monitor `tests/test_connector_health.py`.
 
 ## Missing Critical Features
 
-**API contract is hand-maintained rather than generated:**
-- Problem: `frontend/types/api.ts` is a TypeScript string literal inside `scripts/export_openapi.py`. CI detects drift but cannot prevent a backend field from being absent from the TS template — it only fails if the emitted file differs from the committed one, which both are derived from the same template.
-- Blocks: reliable end-to-end type safety. A new Pydantic field does not appear in the TypeScript contract unless a human edits the Python string.
-- Recommendation: generate the TS types from `contracts/openapi.json` (e.g. `openapi-typescript`) and keep the drift gate.
+**Authentication on operational endpoints:**
+- Problem: Pipeline/ingestion/cache/feedback/athena routes are open (see Security Considerations).
+- Blocks: Any production deployment with a publicly routable API URL; untrusted-network use.
 
-**No frontend test harness:**
-- Problem: `pnpm exec tsc --noEmit` + lint + build is the entire frontend suite. There is no Jest, Vitest, Playwright, or Cypress.
-- Blocks: any behavioural refactor of `frontend/lib/api.ts` (1,139 lines), `frontend/lib/mappers.ts`, or the workspace components. The 2,612-line shell is untestable by construction.
-- Recommendation: add Vitest for pure functions (`mappers.ts`, `errors.ts`) as the first, cheapest step; Playwright for the login→workspace path second.
+**CSRF enforcement beyond logout:**
+- Problem: Session-bound CSRF token is generated and transmitted by the frontend but validated on one route only.
+- Blocks: Safe `SameSite=None` split-origin deployment (Netlify + Render), which the repo explicitly targets.
 
-**No continuous deployment job:**
-- Problem: `.github/workflows/ci.yml` has a single `test-and-verify` job. Deployment is Netlify/Render git integration only, with no post-deploy smoke test.
-- Blocks: automated rollback and verified releases; `docs/rules/RELEASE_PROCESS.md` describes a process CI does not enforce.
-- Recommendation: add a post-deploy step that hits `/api/v1/health/ready` and `/api/v1/health/connectors` and fails the deploy on a bad status.
+**Retention enforcement:**
+- Problem: `prune_expired_bronze` never scheduled.
+- Blocks: Bounded storage growth; the documented 30-day raw-signal policy is unenforced.
 
-**Retention policy defined but not implemented:**
-- Problem: `RAW_SIGNAL_RETENTION_DAYS: int = 30` exists in settings with no consumer.
-- Blocks: any defensible data-retention claim; bronze rows persist indefinitely.
-- Recommendation: implement a scheduled sweep and reference it from `docs/rules/DATA_AND_PRIVACY_STANDARDS.md`.
+**Frontend automated tests:**
+- Problem: Zero `*.test.*` files under `frontend/` (excluding node_modules); no vitest/jest config.
+- Blocks: Confidence for refactors of `metaradar.tsx`/`SignalDetailWorkspace.tsx`; UI regressions only caught by manual review or the banned-classes gate.
 
-**No webhook or notification egress:**
-- Problem: `approval_requests` and `is_escalated` signals are surfaced only inside the UI.
-- Blocks: the "expected action / routing" promise — a CRITICAL signal escalates only if a human happens to be logged in.
-- Recommendation: add an optional egress (email/Slack) behind a feature flag, with the same privacy gate applied.
+**Background-job observability for scheduler:**
+- Problem: Scheduler status is exposed (`GET /observability/scheduler`) but there is no alerting/metric export when jobs fail `SCHEDULER_FAILURE_THRESHOLD` times or the pipeline run fails (`backend/app/services/scheduler.py:203-206` logs and continues).
+- Blocks: Silent ingestion decay on free-tier deploys.
 
 ## Test Coverage Gaps
 
-**Athena SSE streaming route:**
-- What's not tested: `POST /api/v1/athena/stream` (`backend/app/api/v1/endpoints/signals.py:1630`) end to end — the streaming contract, mid-stream `error` events, and citation attachment.
-- Files: `backend/app/api/v1/endpoints/signals.py:1630-1766`, `frontend/lib/api.ts` (stream reader)
-- Risk: the flagship demo surface can regress silently; the documented honest-failure `error` event is untested.
-- Priority: **High**
+**Frontend (High priority):**
+- What's not tested: All React components and `frontend/lib/api.ts` (cold-start retry, SSE parsing at `api.ts:717`, CSRF fetch). 0 test files exist.
+- Files: `frontend/components/metaradar.tsx`, `frontend/lib/api.ts`, `frontend/components/signals/SignalDetailWorkspace.tsx`
+- Risk: The largest and most-edited files have zero automated regression protection; `pnpm lint` + `tsc --noEmit` catch only type-level issues.
+- Priority: High — add vitest + React Testing Library for `lib/api.ts` retry logic and the review/approval flows first.
 
-**Frontend mappers and API client:**
-- What's not tested: all of `frontend/lib/mappers.ts` and the 1,139-line `frontend/lib/api.ts`.
-- Files: `frontend/lib/mappers.ts`, `frontend/lib/api.ts`
-- Risk: runtime shape normalization against a hand-maintained contract diverges from the backend with no failing test.
-- Priority: **High**
+**Unauthenticated-route security tests (High priority):**
+- What's not tested: No test asserts that `POST /pipeline/run`, `/ingestion/run`, `/cache/clear`, `/feedback`, `/athena` reject anonymous callers — because today they do not.
+- Files: `tests/test_security.py`, `tests/test_api_endpoints.py`
+- Risk: Adding auth later can regress silently; today the gap is invisible to CI.
+- Priority: High — write 401/403 expectation tests alongside the auth fix.
 
-**`backend/run.py` production entrypoint:**
-- What's not tested: the migration-failure branch that deliberately still binds the port.
-- Files: `backend/run.py`
-- Risk: the deploy-time behaviour that matters most on Render free tier is the least exercised code in the repo. `tests/test_launchers.py` covers `setup.py`/`start.py` only.
-- Priority: **Medium**
+**CSRF on mutating routes (High priority):**
+- What's not tested: `tests/test_security.py:101-146` covers CSRF only for `/auth/logout`.
+- Risk: The `SameSite=None` production config makes every other POST a potential CSRF vector, untested.
+- Priority: High — parameterize the existing three CSRF tests across all mutating routes.
 
-**Scheduler timing, backoff, and quota governor:**
-- What's not tested: `_connector_worker_loop` delay math, exponential backoff growth, and the NewsAPI `quota_remaining < 15` preservation branch.
-- Files: `backend/app/services/scheduler.py`
-- Risk: quota exhaustion or hot-looping in production with no failing test; `SCHEDULER_JITTER_PERCENT` and `SCHEDULER_MAX_BACKOFF_MINUTES` are unverified.
-- Priority: **Medium**
+**Rate limiter behavior (Medium priority):**
+- What's not tested: No test for `mutation_rate_limit`; auth-limit test (`tests/test_security.py:236`) uses direct bucket manipulation assumptions and does not cover proxy-IP aggregation.
+- Files: `backend/app/api/deps.py:225-239`
+- Priority: Medium.
 
-**Approval workflow and review state machine:**
-- What's not tested: terminal-state locking under concurrent resolution, and approval resolution by a non-leadership role.
-- Files: `backend/app/api/v1/endpoints/signals.py:792-1045`, `backend/app/models/__init__.py:ApprovalRequest`
-- Risk: `tests/test_approval_workflow.py` has 4 tests and `tests/test_review_state_machine.py` has 5 against a large stateful surface; an illegal transition could be accepted.
-- Priority: **Medium**
+**Scheduler/backoff (Medium priority):**
+- What's not tested: Backoff math (`2 ** min(failures, 4)` capped at 120 min), quota governor skip path, advisory-lock contention (`backend/app/services/scheduler.py:145-188`).
+- Files: `backend/app/services/scheduler.py`, tests: none dedicated (only `tests/test_connector_health.py` adjacent).
+- Priority: Medium — unit-test `next_run_at` computation with injected clock.
 
-**PII scrubber targets outside the provider boundary:**
-- What's not tested: that `clinical_trials` bronze rows are free of PII (they currently are not — see the risk table), and that the `pii_scrubbed` flag reflects the scrubber's real result.
-- Files: `backend/app/connectors/clinical_trials.py`, `backend/app/connectors/*.py` (`pii_scrubbed` literals), `tests/test_ingestion.py:216` (asserts a `True` flag that is hardcoded)
-- Risk: `tests/test_ingestion.py:216` currently **passes for the wrong reason** — it asserts a constant. A regression that stops scrubbing entirely would not fail any test.
-- Priority: **High**
+**Local Python environment (verification note):**
+- The current workstation has no Python virtualenv with project dependencies (`python3 -c "import fastapi"` fails; no `.venv/`), so the 221 test functions across 38 files in `tests/` were not executed during this analysis. CI (`.github/workflows/ci.yml`) is the executable source of truth: `pytest -v` against pgvector Postgres + Redis, contract diff, `tsc --noEmit`, banned-classes, lint, build.
 
-**Multi-instance / cross-process behaviour:**
-- What's not tested: two concurrent schedulers contending for the same advisory lock; per-process rate-limit state.
-- Files: `backend/app/services/scheduler.py`, `backend/app/api/deps.py`, `backend/app/db/session.py`
-- Risk: duplicate ingestion and ineffective rate limiting if replicas are ever added.
-- Priority: **Low**
-
-**Coverage threshold:**
-- What's not tested: nothing enforces a floor. `pytest-cov` is installed but no `--cov-fail-under`, no `.coveragerc`, no CI gate.
-- Files: `pytest.ini`, `.github/workflows/ci.yml`
-- Risk: new untested code lands freely; `backend/app/api/v1/endpoints/signals.py` and the `frontend/` tree are the obvious sinks.
-- Priority: **Low**
+**Live-provider tests skip by design:**
+- `tests/test_providers_live.py` is `skipif`-gated on `LIVE_XAI_KEY` — live Grok behavior is unverified in default runs (intentional; keep it that way rather than fabricating coverage).
 
 ---
 
-*Concerns audit: 2026-10-02*
+*Concerns audit: 2026-12-03*

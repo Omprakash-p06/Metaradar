@@ -1,265 +1,220 @@
+---
+last_mapped_commit: 6ae5eed54790f275b48bebadf43b28acbb305bb6
+last_mapped_at: 2026-12-03
+---
 # Codebase Structure
 
-**Analysis Date:** 2026-10-02
+**Analysis Date:** 2026-12-03
 
 ## Directory Layout
 
-```text
-MetaRadar/
-├── backend/
+```
+Metaradar/
+├── backend/                 # FastAPI service (Python 3.11+, async)
 │   ├── app/
-│   │   ├── api/         # deps.py + v1/endpoints/ (11 modules, 47 handlers)
-│   │   ├── connectors/  # SourceConnector base + 8 source adapters
-│   │   ├── core/        # config, security, logging, middleware, redact, domain_config
-│   │   ├── db/          # async session factory, advisory locks, seeders
-│   │   ├── models/      # SQLAlchemy ORM (22 tables) + auth models
-│   │   ├── providers/   # base, gemma, gemini, grok, degraded, factory
-│   │   ├── schemas/     # Pydantic v2 request/response contracts
-│   │   ├── services/    # 19 domain-logic modules
-│   │   └── workflows/   # LangGraph graph, state, runner, nodes/ (11)
-│   ├── alembic/         # alembic.ini + versions/ (15 migrations)
-│   ├── Dockerfile
-│   ├── requirements.txt
-│   └── run.py           # production entrypoint (migrate then serve)
-├── frontend/
-│   ├── app/             # App Router: layout, login/, [section]/, signals/[signalId]/
-│   ├── components/      # 13 workspace + shared UI components
-│   ├── context/         # AuthContext.tsx
-│   ├── lib/             # api.ts, errors.ts, hooks.ts, mappers.ts, utils.ts
-│   ├── public/          # icon.svg, icon-light.svg, silhouette-avatar.svg
-│   ├── types/           # api.ts (canonical hand-maintained contract)
-│   ├── package.json     # pnpm 9.15.5, Next 16.3.0, React 19
-│   └── pnpm-lock.yaml
-├── config/              # haemophilia.yaml — domain ontology (339 lines)
-├── contracts/           # openapi.json (generated, ~183 KB)
-├── data/                # synthetic_signals.json fixtures
-├── docs/                # 11 numbered design docs + rules/ + DEPLOYMENT.md
-├── models/              # local GGUF weights (gitignored except .gitkeep/README)
-├── pitch/               # PITCH.md, SVG/PNG diagrams, slide decks
-├── poster/              # generate_poster.py + poster assets
-├── scripts/             # launchers, OpenAPI export, eval scripts, style gate
-├── tests/               # 36 pytest modules (~186 tests)
-├── .agents/rules/       # mirrored engineering standards (tracked)
-├── .github/workflows/   # ci.yml
-├── .planning/           # GSD project memory (STATE, ROADMAP, phases, codebase/)
-├── docker-compose.yml   # postgres, redis, backend, backend-gpu, frontend, ollama
-├── netlify.toml         # frontend deploy config
-├── render.yaml          # backend deploy blueprint
-├── pytest.ini           # asyncio_mode=auto, testpaths=tests
-├── setup.py             # interactive env bootstrap wizard
-└── start.py             # unified local launcher
+│   │   ├── main.py          # App factory, middleware, router registration
+│   │   ├── api/
+│   │   │   ├── deps.py      # Auth/RBAC/CSRF/rate-limit dependencies
+│   │   │   └── v1/endpoints/  # 11 router modules (one domain each)
+│   │   ├── connectors/      # Source adapters → raw_signals_bronze
+│   │   ├── core/            # config, security, middleware, logging, redact, domain_config
+│   │   ├── db/              # session.py (async engine), seed.py
+│   │   ├── models/          # SQLAlchemy tables (__init__.py + auth.py)
+│   │   ├── providers/       # LLM providers + ProviderFactory fallback chain
+│   │   ├── schemas/         # Pydantic v2 contract (sync w/ frontend types)
+│   │   ├── services/        # Domain services (scoring, routing, calibration, …)
+│   │   └── workflows/       # LangGraph graph/state/runner + nodes/
+│   ├── alembic/versions/    # 15 numbered migrations (001…015)
+│   └── run.py               # Production entry (migrations → uvicorn $PORT)
+├── frontend/                # Next.js 16 App Router (React 19, TS, Tailwind 4)
+│   ├── app/                 # Routes: layout, page→/login, [section], login, signals/[signalId]
+│   ├── components/          # Feature folders + metaradar.tsx (Shell + legacy pages)
+│   ├── context/AuthContext.tsx
+│   ├── lib/                 # api.ts, hooks.ts, mappers.ts, errors.ts, utils.ts
+│   ├── types/api.ts         # TS mirror of Pydantic schemas
+│   └── next.config.mjs
+├── tests/                   # Flat pytest suite (38 files) + conftest.py
+├── scripts/                 # export_openapi.py, check-banned-classes.mjs, e2e scripts
+├── config/haemophilia.yaml  # Domain ontology, assets, thresholds, connector queries
+├── contracts/openapi.json   # Exported OpenAPI contract
+├── data/synthetic_signals.json  # Fixture fallback for empty bronze queue
+├── docs/                    # Master plan, rules/, standards, deployment runbook
+├── .github/workflows/ci.yml # CI: pytest + contract sync + frontend build
+├── start.py                 # Unified local launcher (Docker + backend + frontend)
+├── setup.py                 # Environment setup wizard
+├── docker-compose.yml       # postgres(pgvector) + redis + backend + frontend + ollama
+├── netlify.toml             # Frontend hosting config
+├── render.yaml              # Backend hosting blueprint
+├── pytest.ini               # asyncio_mode=auto, testpaths=tests
+├── AGENTS.md / CLAUDE.md / GEMINI.md  # Agent entry points → docs/rules/
+├── .env / .env.example      # Env config (existence noted only — never read)
+└── .planning/               # GSD planning artifacts (codebase/, phases/, STATE.md)
 ```
 
 ## Directory Purposes
 
 **`backend/app/api/`:**
-- Purpose: HTTP boundary
-- Contains: `deps.py` (auth, RBAC, CSRF, origin validation, rate limiting) and `v1/endpoints/`
-- Key files: `backend/app/api/deps.py`, `backend/app/api/v1/endpoints/signals.py` (1,826 lines — the largest module), `backend/app/api/v1/endpoints/intelligence.py`, `backend/app/api/v1/endpoints/auth.py`
+- Purpose: HTTP surface only — routing, validation, auth enforcement.
+- Contains: `deps.py` (shared dependencies), `v1/endpoints/*.py` (11 modules: `health`, `auth`, `signals`, `intelligence`, `registry`, `observability`, `cache`, `pipeline`, `ingestion`, `search`, `feedback`).
+- Key files: `backend/app/api/deps.py` (get_current_user, require_role, require_csrf).
 
 **`backend/app/services/`:**
-- Purpose: framework-agnostic domain logic; the only place business rules should live
-- Contains: 19 modules
-- Key files: `backend/app/services/scoring.py`, `backend/app/services/pii.py`, `backend/app/services/deduplication.py`, `backend/app/services/embeddings.py`, `backend/app/services/confluence.py`, `backend/app/services/redteam.py`, `backend/app/services/routing.py`, `backend/app/services/calibration.py`, `backend/app/services/scheduler.py`
+- Purpose: domain logic shared by pipeline nodes and endpoints.
+- Contains: ~20 modules; singleton exports at module bottom (`embedding_service`, `priority_scorer`, `vector_query_service`, `confluence_engine`).
+- Key files: `scoring.py`, `routing.py`, `calibration.py`, `deduplication.py`, `vector_query.py`, `pii.py`, `scheduler.py`, `auth_service.py`.
 
 **`backend/app/workflows/`:**
-- Purpose: the LangGraph intelligence engine
-- Contains: `graph.py`, `state.py`, `runner.py`, `nodes/` (11 node modules)
-- Key files: `backend/app/workflows/graph.py`, `backend/app/workflows/state.py`, `backend/app/workflows/runner.py`, `backend/app/workflows/nodes/synthesize.py`
-
-**`backend/app/providers/`:**
-- Purpose: LLM abstraction with capability negotiation and privacy gating
-- Contains: abstract base, 3 real providers, 1 degraded provider, 1 factory
-- Key files: `backend/app/providers/base.py`, `backend/app/providers/factory.py`, `backend/app/providers/gemini.py`, `backend/app/providers/grok.py`
+- Purpose: the 11-node LangGraph intelligence pipeline.
+- Key files: `graph.py` (build_graph), `state.py` (MetaRadarState + reducers), `runner.py` (PipelineRunner + DB persistence), `nodes/ingest.py` … `nodes/calibrate.py`.
 
 **`backend/app/connectors/`:**
-- Purpose: one adapter per monitored external source
-- Contains: `base.py` + 8 adapters + registry
-- Key files: `backend/app/connectors/base.py`, `backend/app/connectors/__init__.py` (`ALL_CONNECTORS`)
+- Purpose: fetch public biomedical/news data into bronze.
+- Key files: `base.py` (SourceConnector, RawSignalPayload), `__init__.py` (`ALL_CONNECTORS` registry), one file per source (`pubmed.py`, `clinical_trials.py`, `fda.py`, `ema.py`, `newsapi.py`, `fierce_pharma.py`, `et_pharma.py`, `biopharma_dive.py`).
 
-**`backend/app/core/`:**
-- Purpose: cross-cutting infrastructure
-- Contains: `config.py`, `domain_config.py`, `security.py`, `logging.py`, `middleware.py`, `redact.py`
-- Key files: `backend/app/core/config.py` (single `settings` object; production guard)
+**`backend/app/providers/`:**
+- Purpose: LLM execution with privacy gates and fallback.
+- Key files: `factory.py` (`provider_factory`), `base.py` (LLMProvider ABC), `gemma.py` (local), `gemini.py`, `grok.py`, `degraded.py` (BART summarize-only).
 
 **`backend/app/models/`:**
-- Purpose: ORM schema — the system of record for shape
-- Contains: `__init__.py` (22 tables) and `auth.py` (`User`, `Session`)
-- Key files: `backend/app/models/__init__.py`
+- Purpose: SQLAlchemy declarative tables.
+- Key files: `__init__.py` (PipelineRun, Source, Signal, Development, Confluence, AuditLog + WORM events, …), `auth.py` (User, Session).
+
+**`frontend/app/`:**
+- Purpose: file-based routes. `page.tsx` redirects to `/login`; `[section]/page.tsx` is a switch mapping URL section → workspace component; `signals/[signalId]/page.tsx` is the deep-link detail page; `login/page.tsx` auth screen.
 
 **`frontend/components/`:**
-- Purpose: all UI, grouped by workspace domain
-- Contains: `common/`, `auth/`, `signals/`, `confluence/`, `contradictions/`, `developments/`, `missing-signals/`, `functions/`, `intelligence/`, `calibration/`, `observability/`, `sources/`, `settings/`, `effects/`, `theme/`, `ui/`, plus `metaradar.tsx`
-- Key files: `frontend/components/metaradar.tsx` (shell, 2,612 lines), `frontend/components/signals/SignalDetailWorkspace.tsx`, `frontend/components/common/EvidenceDrawer.tsx`
+- Purpose: UI by feature. Feature folders: `signals/`, `confluence/`, `contradictions/`, `missing-signals/`, `developments/`, `intelligence/`, `calibration/`, `sources/`, `observability/`, `functions/`, `settings/`, `auth/`, `common/`, `ui/`, `theme/`, `effects/`.
+- Key file: `frontend/components/metaradar.tsx` — `Shell` (nav chrome) + legacy page components + `Badge`/`Card`/`SectionTitle` primitives.
 
 **`frontend/lib/`:**
-- Purpose: data access and normalization between the API and components
-- Contains: `api.ts`, `errors.ts`, `hooks.ts`, `mappers.ts`, `utils.ts`
-- Key files: `frontend/lib/api.ts` (1,139 lines — all fetches + SSE), `frontend/lib/mappers.ts`
-
-**`frontend/types/`:**
-- Purpose: the canonical TypeScript API contract
-- Contains: one file
-- Key files: `frontend/types/api.ts` — a template duplicated verbatim inside `scripts/export_openapi.py`
-
-**`config/`:**
-- Purpose: domain knowledge as data, not code
-- Contains: `haemophilia.yaml` (diseases, assets, signal types, lifecycle stages, confluence rules, functions, routing matrix, source tiers, connectors, lag thresholds)
-- Key files: `config/haemophilia.yaml`
+- Purpose: all backend data access and formatting.
+- Key files: `api.ts` (apiFetch + every endpoint function), `hooks.ts` (`useLiveData` polling), `mappers.ts` (raw → `Signal`, sanitizers), `errors.ts` (`ApiError`, `formatError`).
 
 **`tests/`:**
-- Purpose: pytest suite
-- Contains: 36 `test_*.py` modules + `conftest.py`
-- Key files: `tests/conftest.py` (`cleanup_db_connections` autouse fixture), `tests/test_privacy_boundary.py`, `tests/test_contract_drift.py`
-
-**`scripts/`:**
-- Purpose: operators' and CI's toolbox — nothing here is imported by the app
-- Contains: launchers, OpenAPI export, model download, SVG→PNG, parity matrix, E2E scripts, style gate
-- Key files: `scripts/export_openapi.py`, `scripts/check-banned-classes.mjs`, `scripts/test_e2e_vertical_slice.py`, `scripts/run`-style E2E scripts
+- Purpose: flat pytest suite (no nested dirs); `conftest.py` provides fixtures/db setup.
+- Key files: `test_privacy_boundary.py`, `test_contract_drift.py`, `test_intelligence_nodes.py`, `test_security.py`, `test_rbac.py`, `test_signals_endpoints.py`.
 
 **`docs/`:**
-- Purpose: numbered design/requirements set plus the mandatory rule set
-- Contains: `1_`–`11_` numbered docs, `DEPLOYMENT.md`, `DEMO_SCRIPT.md`, `SYSTEM_ARCHITECTURE.md`, `FEATURE_PARITY_MATRIX.md`, and `rules/`
-- Key files: `docs/rules/ENGINEERING_STANDARDS.md`, `docs/rules/DEFINITION_OF_DONE.md`, `docs/rules/TESTING_STRATEGY.md`
-
-**`.agents/rules/` and `docs/rules/`:**
-- Purpose: mirrored copies of the mandatory engineering standards
-- Note: `.gitignore` tracks only `.agents/rules/` inside `.agents/` (`.agents/*` + `!.agents/rules/**`), so the two copies are expected to stay in sync — **they are duplicated content, not a single source of truth**
+- Purpose: specification + process rules. Canonical spec: `docs/METARADAR_MASTER_PLAN_v5.0.md`; mandatory rules in `docs/rules/` (mirrored in `.agents/rules/`); `docs/DEPLOYMENT.md` cloud runbook.
 
 ## Key File Locations
 
 **Entry Points:**
-- `backend/app/main.py`: FastAPI app, middleware, router mounting, lifespan (seed + scheduler)
-- `backend/run.py`: production entrypoint — Alembic then Uvicorn on `$PORT`
-- `start.py`: local unified launcher
-- `frontend/app/layout.tsx`: Next.js root layout
-- `frontend/app/page.tsx`: redirects to `/login`
-- `frontend/app/[section]/page.tsx`: dynamic section router into `metaradar.tsx`
-- `backend/app/services/scheduler.py`: `SourceScheduler.get_instance()` — autonomous worker loops
+- `backend/app/main.py`: FastAPI app, lifespan (seed + scheduler), global exception handler.
+- `backend/run.py`: production entry — alembic upgrade → seed → uvicorn on `$PORT`.
+- `start.py`: local unified launcher (Docker services, backend `:8000`, frontend `:3000`).
+- `frontend/app/layout.tsx`: root layout with Theme/Auth providers.
+- `frontend/app/[section]/page.tsx`: workspace router (switch on section string).
 
 **Configuration:**
-- `pytest.ini`: pytest behavior (`asyncio_mode = auto`, `testpaths = tests`, `pythonpath = backend .`)
-- `backend/app/core/config.py`: all runtime settings + production guard
-- `config/haemophilia.yaml`: domain ontology
-- `docker-compose.yml`: local service topology
-- `netlify.toml` / `render.yaml`: deployment blueprints
-- `.github/workflows/ci.yml`: the CI gate definition
-- `frontend/next.config.mjs`, `frontend/tsconfig.json`
+- `backend/app/core/config.py`: Pydantic Settings (reads root `.env`, never quote contents).
+- `backend/app/core/domain_config.py`: loader for `config/haemophilia.yaml`.
+- `frontend/next.config.mjs`, `frontend/tsconfig.json` (`@/*` path alias).
+- `netlify.toml` (frontend host), `render.yaml` (backend host), `docker-compose.yml` (local infra).
+- `.env.example`: documented env vars (`.env` present at root — existence noted only).
 
 **Core Logic:**
-- `backend/app/workflows/graph.py`: the pipeline DAG
-- `backend/app/workflows/runner.py`: persistence and run lifecycle
-- `backend/app/services/scoring.py`: deterministic 4-factor priority model
-- `backend/app/services/pii.py`: PII/PHI scrubber + payload classification
-- `backend/app/services/deduplication.py`: SHA-256 bronze dedup + text chunking
-- `backend/app/services/scheduler.py`: autonomous ingestion orchestration
-- `backend/app/api/deps.py`: auth/RBAC/CSRF/rate-limit dependencies
-- `frontend/components/metaradar.tsx`: application shell
+- `backend/app/workflows/graph.py`: 11-node pipeline wiring.
+- `backend/app/workflows/runner.py`: execution + bronze→silver→gold persistence.
+- `backend/app/services/scoring.py` + `backend/app/services/routing.py`: deterministic priority and function routing.
+- `frontend/lib/api.ts`: single API transport (CSRF, retries, error mapping).
 
 **Testing:**
-- `tests/conftest.py`: global autouse DB cleanup + auth bucket reset
-- `tests/test_privacy_boundary.py`: privacy gate invariants
-- `tests/test_contract_drift.py`: OpenAPI ↔ TS contract synchronization
-- `tests/test_e2e_calibration_scenario.py`, `tests/test_e2e_vertical_slice` (via `scripts/`)
-- `tests/test_providers_live.py`, `tests/test_ingestion.py`: marked `live`, require external services
+- `tests/`: all pytest files (flat).
+- `scripts/test_e2e_vertical_slice.py`, `scripts/test_demo_scenarios_e2e.py`, `scripts/test_live_ingestion_e2e.py`: E2E scripts.
+- `scripts/check-banned-classes.mjs`: frontend styling gate.
+- `scripts/export_openapi.py`: contract sync check.
 
 ## Naming Conventions
 
-**Backend Python files:**
-- `snake_case.py` — one module per concern, no abbreviations (`deduplication.py` not `dedup.py`; `provenance_urls.py` not `prov.py`)
-- Tests: `test_*.py` (enforced by `pytest.ini:python_files`)
-
-**Frontend files:**
-- Component directories: `kebab-case/` — `frontend/components/missing-signals/`, `frontend/components/star-portal/`
-- Component files: `PascalCase.tsx` — `SignalDetailWorkspace.tsx`, `EvidenceDrawer.tsx`
-- Non-component modules: `camelCase.ts` — `frontend/lib/api.ts`, `frontend/lib/mappers.ts`
-- App Router routes: lowercase directories — `frontend/app/login/`, `frontend/app/[section]/`
+**Files:**
+- Python: snake_case, singular domain nouns — `vector_query.py`, `deduplication.py`, `auth_service.py`; connectors named after source (`fda.py`, `pubmed.py`).
+- Endpoints: plural domain name per router — `signals.py`, `intelligence.py`, `registry.py`.
+- LangGraph nodes: one function `node_<stage>` per file matching filename — `nodes/redteam.py` exports `node_redteam`.
+- React components: PascalCase `.tsx` — `SignalList.tsx`, `ConfluenceWorkspace.tsx`; lowercase exceptions in `frontend/components/ui/` (`button.tsx` shadcn-style).
+- React routes: always `page.tsx` / `layout.tsx`.
+- Tests: `test_<area>.py` flat under `tests/`.
+- Migrations: `NNN_snake_description.py` zero-padded (`015_approval_requests.py`).
 
 **Directories:**
-- Backend: singular concern nouns under `app/` (`services/`, `models/`, `providers/`); plural only for `nodes/`
-- Migration files: `NNN_description.py` — zero-padded three digits (`015_approval_requests.py`)
-- Phase artifacts: `NN-slug/` under `.planning/phases/`
+- Python packages: lowercase snake_case (`workflows/nodes/`, `api/v1/endpoints/`).
+- Frontend feature folders: lowercase plural or kebab (`signals/`, `missing-signals/`, `observability/`).
+- Route folders: kebab-case segments (`[section]`, `[signalId]`, `signals`).
+
+**Symbols:**
+- Classes: PascalCase (`PipelineRunner`, `SourceConnector`, `EmbeddingService`); service singletons: snake_case instance at module bottom (`embedding_service = EmbeddingService()`).
+- Async functions: `async def`; endpoint handlers named `verb_noun` (`list_signals`, `trigger_pipeline_run`).
+- State dict keys: snake_case, plural collections (`scored_signals`, `redteam_flags`).
+- Roles/functions enums: SCREAMING_SNAKE strings (`MEDICAL_AFFAIRS`, `CLINICAL_TRIAL`).
 
 ## Where to Add New Code
 
-**New monitored data source (connector):**
-- Implementation: `backend/app/connectors/<source_id>.py`, subclassing `SourceConnector` from `backend/app/connectors/base.py`; set `source_id`, `source_type`, `freshness_class`; implement `fetch_latest()` and `run_profile()`
-- Register: add the instance to `ALL_CONNECTORS` in `backend/app/connectors/__init__.py`
-- Config: add its query profiles under `connectors:` in `config/haemophilia.yaml`
-- Scheduling: add `SCHEDULER_<SOURCE>_INTERVAL_MINUTES` to `backend/app/core/config.py` and wire it into `SourceScheduler._init_job_states()`
-- Credentials: add an `Optional[str]` setting + a `configuration_error_for()` branch in `backend/app/core/config.py`
-- Tests: `tests/test_ingestion.py`, `tests/test_connector_health.py`
-
-**New AI provider:**
-- Implementation: `backend/app/providers/<name>.py`, subclass `LLMProvider` from `backend/app/providers/base.py`; declare `name` and `capabilities`; implement `generate_summary()` and `generate_intelligence()`; implement `validate_privacy_gate()` before any outbound call
-- Registration: instantiate in `ProviderFactory.__init__` and insert the step in `execute_task()` at `backend/app/providers/factory.py`
-- Tests: `tests/test_provider_matrix.py`, `tests/test_privacy_boundary.py`
-- **Do not** grant `ProviderCapability.GENERATE_ACTIONS` to a cloud provider — that exclusion is load-bearing (see `gemini.py`)
-
-**New pipeline node:**
-- Implementation: `backend/app/workflows/nodes/<name>.py` exporting a `node_<name>()` callable
-- Wiring: add the node and its linear edges in `backend/app/workflows/graph.py`
-- State: add any new channel to `MetaRadarState` in `backend/app/workflows/state.py` **with an explicit reducer** — use `operator.add` only for genuinely accumulating channels; use `replace_list` for full-list re-emission
-- Tests: `tests/test_intelligence_nodes.py`
-
 **New API endpoint:**
-- Handler: the appropriate module in `backend/app/api/v1/endpoints/` (`signals.py` for signal-centric, `intelligence.py` for derived views)
-- Registration: routers are mounted in `backend/app/main.py`; add to an existing router rather than creating a new one unless it is a distinct domain
-- Auth: use `Depends(get_current_user)` + `Depends(require_role(...))`; add `Depends(require_csrf)` for mutations
-- Schemas: `backend/app/schemas/__init__.py` (or `schemas/auth.py`)
-- Contract: **edit the template inside `scripts/export_openapi.py`**, then run `python scripts/export_openapi.py` to regenerate `frontend/types/api.ts`
-- Tests: `tests/test_api_endpoints.py`, `tests/test_signals_endpoints.py`
+- Route: add to the matching module in `backend/app/api/v1/endpoints/` (or a new module registered in `backend/app/main.py`).
+- Request/response models: `backend/app/schemas/` (then run `python scripts/export_openapi.py` and update `frontend/types/api.ts`).
+- Auth: compose `deps.py` dependencies (`get_current_user`, `require_role(...)`, `require_csrf`, `mutation_rate_limit`).
 
-**New frontend workspace view:**
-- Component: `frontend/components/<domain>/<Name>Workspace.tsx` (use `kebab-case/` + `PascalCase.tsx`)
-- Wiring: register the section in `frontend/components/metaradar.tsx` (nav + switch)
-- Data: add a typed function to `frontend/lib/api.ts`; types come from `frontend/types/api.ts`
-- Normalization: add a mapper in `frontend/lib/mappers.ts`
-- **Styling:** use design tokens only — never `slate-*` or arbitrary hex (`scripts/check-banned-classes.mjs` will fail CI)
+**New pipeline stage:**
+- Node function: `backend/app/workflows/nodes/<stage>.py` exporting `node_<stage>`; re-export in `nodes/__init__.py`.
+- Wire: `backend/app/workflows/graph.py` (`add_node` + `add_edge`, keep linear order).
+- State fields: add to `MetaRadarState` in `backend/app/workflows/state.py` with an explicit reducer.
 
-**New shared UI primitive:**
-- Location: `frontend/components/ui/`
-- Convention: `PascalCase.tsx` plus an optional co-located `.css` (see `Counter.tsx`/`Counter.css`)
+**New domain service:**
+- `backend/app/services/<name>.py`, class + snake_case singleton export; import from nodes or endpoints (not the reverse).
 
-**New domain knowledge:**
-- Edit `config/haemophilia.yaml`; never hardcode asset names, modalities, or routing rules in Python
-- Loader/model: `backend/app/core/domain_config.py`
+**New data source:**
+- Connector: `backend/app/connectors/<source>.py` subclassing `SourceConnector`; register instance in `ALL_CONNECTORS` (`connectors/__init__.py`); add query block to `config/haemophilia.yaml`.
 
-**Utilities:**
-- Backend shared helpers: `backend/app/core/` (`redact.py`, `security.py`)
-- Frontend shared helpers: `frontend/lib/utils.ts`, `frontend/lib/hooks.ts`
+**New frontend workspace/page:**
+- Component: `frontend/components/<feature>/<Name>Workspace.tsx` (PascalCase).
+- Route: add a `case` in the switch in `frontend/app/[section]/page.tsx`.
+- Data: add typed fetch function in `frontend/lib/api.ts` + type in `frontend/types/api.ts`; poll with `useLiveData` from `frontend/lib/hooks.ts`.
+- Do NOT add new pages inside `frontend/components/metaradar.tsx`.
+
+**New DB table:**
+- Model: `backend/app/models/__init__.py` (or new module imported there).
+- Migration: `alembic revision --autogenerate -m "..."` → `backend/alembic/versions/`; verify `alembic upgrade head`. Never edit historical migrations.
+
+**New test:**
+- `tests/test_<area>.py` (flat), pytest with `asyncio_mode = auto`; live-service tests marked `@pytest.mark.live`.
 
 ## Special Directories
 
-**`models/`:**
-- Purpose: local GGUF weights for `GemmaProvider`
-- Generated: No (downloaded by `scripts/download_model.py` / `python setup.py --download-model`)
-- Committed: No — `.gitignore` ignores `/models/*` but keeps `.gitkeep` and `README.md`. The pattern is root-anchored specifically so it does **not** match `backend/app/models/`
+**`.planning/`:**
+- Purpose: GSD planning artifacts — `codebase/` (these maps), `phases/`, `milestones/`, `STATE.md`.
+- Generated: Yes (by GSD commands).
+- Committed: Yes (repo tracks `.planning/`; PR flow may filter it — see `gsd-pr-branch`).
 
 **`contracts/`:**
-- Purpose: generated OpenAPI artifact
-- Generated: Yes — by `scripts/export_openapi.py`
-- Committed: Yes (CI diffs it indirectly via `frontend/types/api.ts`)
+- Purpose: exported `openapi.json` consumed for drift checking.
+- Generated: Yes (via `scripts/export_openapi.py`).
+- Committed: Yes.
 
-**`.planning/`:**
-- Purpose: GSD project memory — PROJECT, ROADMAP, REQUIREMENTS, STATE, `phases/`, `codebase/`, `debug/`, `milestones/`
-- Generated: Partly (`codebase/` is written by this mapper workflow)
-- Committed: Yes
+**`data/`:**
+- Purpose: `synthetic_signals.json` fixture fallback loaded by `node_ingest` when bronze is empty.
+- Generated: No.
+- Committed: Yes.
 
-**`.agents/rules/`:**
-- Purpose: agent-facing copy of the engineering standards
-- Generated: No — duplicated from `docs/rules/`
-- Committed: Yes (the only tracked path under `.agents/`)
+**`models/`:**
+- Purpose: ML model artifacts directory (currently only `README.md`; real weights fetched by `scripts/download_model.py`).
+- Generated: Yes (at runtime/download).
+- Committed: No (weights), README yes.
 
-**`logs/`, `scratch/`, `.pytest_cache/`, `__pycache__/`:**
-- Purpose: runtime scratch
-- Committed: No — `scratch/` and caches are gitignored
+**`logs/`, `__pycache__/`, `.pytest_cache/`, `frontend/.next/`, `frontend/node_modules/`:**
+- Purpose: build/runtime artifacts.
+- Generated: Yes.
+- Committed: No.
 
-**`pitch/`, `poster/`:**
-- Purpose: hackathon/REACH submissions (deck, diagrams, poster generator)
-- Generated: Partly (`poster/generate_poster.py`)
-- Committed: Yes — `.gitignore` explicitly re-includes `pitch/`
+**`poster/`, `pitch/`, `ieee-report/`:**
+- Purpose: presentation/report assets (non-code).
+- Generated: partly (converted images).
+- Committed: Yes.
+
+**`.agents/rules/` and `docs/rules/`:**
+- Purpose: identical mandatory engineering rule sets referenced by agent entry points.
+- Generated: No.
+- Committed: Yes.
 
 ---
 
-*Structure analysis: 2026-10-02*
+*Structure analysis: 2026-12-03*
