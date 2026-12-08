@@ -1,323 +1,276 @@
-<!-- refreshed: 2026-10-02 -->
+---
+last_mapped_commit: 6ae5eed54790f275b48bebadf43b28acbb305bb6
+last_mapped_at: 2026-12-03
+---
+<!-- refreshed: 2026-12-03 -->
+
 # Architecture
 
-**Analysis Date:** 2026-10-02
+**Analysis Date:** 2026-12-03
 
 ## System Overview
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────┐
-│            Presentation — Next.js 16 App Router (client-heavy)           │
-│  `frontend/app/` · `frontend/components/` · `frontend/context/`           │
-│  Login + 13 workspace views + Athena SSE copilot + Evidence Drawer        │
-├──────────────────┬──────────────────┬────────────────────────────────────┤
-│  Workspaces      │  Auth/Persona    │  API client + contract types       │
-│  `components/*`  │ `context/Auth...`│ `lib/api.ts` · `types/api.ts`      │
-└────────┬─────────┴────────┬─────────┴──────────────┬─────────────────────┘
-         │ fetch (JSON + SSE, credentials: include)
-         ▼
+│  Frontend — Next.js 16 App Router (React 19, TypeScript, Tailwind 4)      │
+│  frontend/app/layout.tsx → providers (Theme, Auth)                       │
+│  frontend/app/page.tsx (redirect /login)                                 │
+│  frontend/app/[section]/page.tsx  ← switch-router to workspaces          │
+│  frontend/components/metaradar.tsx (Shell + pages, 3140 lines)           │
+│  frontend/components/<feature>/*.tsx (SignalList, workspaces, widgets)   │
+│  frontend/lib/api.ts (apiFetch, CSRF, cold-start retry)                  │
+└───────────────────────────────┬──────────────────────────────────────────┘
+                                │ HTTPS + cookie session + X-CSRF-Token
+                                ▼
 ┌──────────────────────────────────────────────────────────────────────────┐
-│                  API Layer — FastAPI (47 route handlers)                  │
-│  `backend/app/main.py` → `backend/app/api/v1/endpoints/*`                │
-│  deps.py: session auth · RBAC · CSRF · origin check · rate limits        │
-├──────────────────┬──────────────────┬────────────────────────────────────┤
-│  signals.py      │  intelligence.py │  health / observability            │
-│  auth.py         │  registry.py     │  ingestion / pipeline / search     │
-└────────┬─────────┴────────┬─────────┴──────────────┬─────────────────────┘
-         │
-         ▼
-┌──────────────────────────────────────────────────────────────────────────┐
-│                      Service Layer (pure domain logic)                    │
-│  `backend/app/services/` — scoring · pii · dedup · embeddings ·          │
-│  confluence · redteam · routing · calibration · authority · scheduler    │
-└────────┬───────────────────────────────────────────────┬─────────────────┘
-         │                                               │
-         ▼                                               ▼
-┌────────────────────────────────────┐  ┌───────────────────────────────────┐
-│  Ingestion — 8 source connectors   │  │  Intelligence — LangGraph 11 nodes│
-│  `backend/app/connectors/`         │  │  `backend/app/workflows/graph.py` │
-│  retry/backoff · quota · health    │  │  PipelineRunner persists results  │
-└────────┬───────────────────────────┘  └──────────┬────────────────────────┘
-         │ bronze only (D-26)                       │
-         ▼                                          ▼
-┌──────────────────────────────────────────────────────────────────────────┐
-│              Persistence — PostgreSQL 16 + pgvector                       │
-│  `raw_signals_bronze` → `signals` (384-dim HNSW) → `developments` …      │
-│  append-only `audit_log` (trigger + ORM events) · Redis 7 (optional)      │
-└──────────────────────────────────────────────────────────────────────────┘
-         ▲
-         │ infer / embed
-┌────────┴──────────────────────────────────────────────────────────────────┐
-│  Provider Layer — `backend/app/providers/`                                │
-│  Local Gemma (GGUF/Ollama) → Gemini (privacy-gated) → Grok → BART degraded │
-└───────────────────────────────────────────────────────────────────────────┘
+│  API Layer — FastAPI (backend/app/api/)                                  │
+│  v1/endpoints/{health,auth,signals,intelligence,registry,observability,  │
+│                cache,pipeline,ingestion,search,feedback}.py              │
+│  deps.py: get_current_user / require_role / require_csrf / rate limits   │
+│  schemas/: Pydantic v2 response models (contract source w/ frontend)     │
+└───────┬───────────────────────┬───────────────────────┬──────────────────┘
+        │                       │                       │
+        ▼                       ▼                       ▼
+┌─────────────────┐  ┌──────────────────────┐  ┌──────────────────────────┐
+│ Services        │  │ LangGraph Pipeline   │  │ Connectors (ingest)      │
+│ backend/app/    │  │ backend/app/workflows│  │ backend/app/connectors/  │
+│ services/       │  │ graph.py (11 nodes)  │  │ ALL_CONNECTORS registry  │
+│ scoring, routing│  │ runner.py (persist)  │  │ base.SourceConnector     │
+│ calibration,    │  │ state.MetaRadarState │  │ → raw_signals_bronze     │
+│ vector_query,   │  │ nodes/*.py           │  └────────────┬─────────────┘
+│ embeddings, pii │  └──────────┬───────────┘               │
+└───────┬─────────┘             │                           │
+        │                       ▼                           │
+        │        ┌──────────────────────────────────┐       │
+        └───────►│ PostgreSQL 16 + pgvector          │◄──────┘
+                 │ bronze: raw_signals_bronze       │
+                 │ silver: signals (+embedding col) │
+                 │ gold:   developments, confluences│
+                 │ audit_log (append-only, blocked   │
+                 │   UPDATE/DELETE via ORM events)  │
+                 └──────────────────────────────────┘
+                          ▲
+┌─────────────────────────┴────────────────────────────────────────────┐
+│ Providers — backend/app/providers/  ProviderFactory fallback chain:  │
+│ local Gemma → Gemini → Grok → BART degraded (summarize-only)         │
+│ privacy gate: PII/PHI scrub (services/pii.py) before any cloud call  │
+└──────────────────────────────────────────────────────────────────────┘
 ```
 
 ## Component Responsibilities
 
 | Component | Responsibility | File |
 |-----------|----------------|------|
-| FastAPI app + lifespan | Middleware ordering, router mounting, startup guard, scheduler boot/shutdown | `backend/app/main.py` |
-| Settings + production guard | All env config; refuses insecure production boot | `backend/app/core/config.py` |
-| Domain config loader | Loads and validates `config/haemophilia.yaml` | `backend/app/core/domain_config.py` |
-| Auth dependencies | Session validation, RBAC, CSRF, origin checks, rate limits | `backend/app/api/deps.py` |
-| Crypto primitives | bcrypt hashing, signed cookies, session-bound CSRF HMAC | `backend/app/core/security.py` |
-| Signals API | Signal read/review/approval/audit/decision-object/overview/Athena | `backend/app/api/v1/endpoints/signals.py` |
-| Intelligence API | Confluence, lifecycles, red-team, missing-signals, calibration, leadership | `backend/app/api/v1/endpoints/intelligence.py` |
-| Connector base | Retry/backoff, bronze persistence, incremental state, honest health | `backend/app/connectors/base.py` |
-| Connector registry | Instantiates all 8 connectors | `backend/app/connectors/__init__.py` |
-| Source scheduler | One asyncio worker per source, advisory locks, backoff, ingestion→pipeline trigger | `backend/app/services/scheduler.py` |
-| LangGraph graph | The 11-node pipeline DAG definition | `backend/app/workflows/graph.py` |
-| PipelineRunner | DB lifecycle, persistence, promotion of bronze rows | `backend/app/workflows/runner.py` |
-| Provider factory | Fallback chain + privacy gate orchestration | `backend/app/providers/factory.py` |
-| Privacy scrubber | Regex PII/PHI redaction + payload classification | `backend/app/services/pii.py` |
-| Deterministic scorer | 4-factor priority score (0–100) | `backend/app/services/scoring.py` |
-| Routing resolver | Function routing + leadership escalation | `backend/app/services/routing.py` |
-| Frontend shell | Nav, workspace routing, error boundaries | `frontend/components/metaradar.tsx` |
-| Auth context | Session bootstrap, persona/role state | `frontend/context/AuthContext.tsx` |
-| API client | Typed fetch wrapper with `ApiError`, SSE reader | `frontend/lib/api.ts`, `frontend/lib/errors.ts` |
+| FastAPI app | Router wiring, middleware order, global exception handler, lifespan (seed + scheduler start) | `backend/app/main.py` |
+| API dependencies | Session auth, RBAC factory, session-bound CSRF, origin checks, rate limits | `backend/app/api/deps.py` |
+| Endpoint modules | HTTP handlers + `response_model` contract | `backend/app/api/v1/endpoints/*.py` |
+| Pydantic schemas | Request/response contract mirrored by `frontend/types/api.ts` | `backend/app/schemas/` |
+| LangGraph graph | Builds/compiles the 11-node linear StateGraph | `backend/app/workflows/graph.py` |
+| Pipeline runner | Run orchestration, `PipelineRun` lifecycle, bronze→silver→gold persistence | `backend/app/workflows/runner.py` |
+| Graph state | TypedDict + channel reducers (`operator.add`, `replace_list`, `merge_dicts`) | `backend/app/workflows/state.py` |
+| Nodes | One function per stage, returns partial state delta | `backend/app/workflows/nodes/*.py` |
+| Domain services | Scoring, routing, calibration, confluence, dedup, embeddings, vector search, PII scrub | `backend/app/services/*.py` |
+| Connectors | Source adapters (PubMed, CT.gov, FDA, EMA, NewsAPI, 4 RSS) → bronze table | `backend/app/connectors/*.py` |
+| LLM providers | Capability/privacy-gated generation with fallback chain | `backend/app/providers/*.py` |
+| Scheduler | Per-connector asyncio tasks, jitter/backoff, PG advisory locks, triggers pipeline only on new data | `backend/app/services/scheduler.py` |
+| ORM models | SQLAlchemy 2.0 declarative tables incl. WORM audit events | `backend/app/models/__init__.py`, `backend/app/models/auth.py` |
+| DB session | Async engine, `get_db` yield-session, advisory lock helpers | `backend/app/db/session.py` |
+| Frontend shell | App chrome, nav, health polling, ⌘K search, manual ingest | `frontend/components/metaradar.tsx` (`Shell`) |
+| Frontend API client | `apiFetch` with CSRF attach, cold-start retry, `ApiError` mapping | `frontend/lib/api.ts`, `frontend/lib/errors.ts` |
+| Live data hook | Visibility-aware polling with AbortController dedupe | `frontend/lib/hooks.ts` (`useLiveData`) |
+| Auth context | Login/demo-login/logout, role, route guard | `frontend/context/AuthContext.tsx` |
+| Contract types | TS mirror of Pydantic schemas | `frontend/types/api.ts` |
+| Mappers | Raw payload → UI `Signal`, text sanitization | `frontend/lib/mappers.ts` |
 
 ## Pattern Overview
 
-**Overall:** Layered, async-first, evidence-grounded pipeline architecture with deterministic fallbacks.
+**Overall:** Layered monorepo with a medallion (bronze→silver→gold) data pipeline and a LangGraph orchestration core.
 
 **Key Characteristics:**
-- **Strict layering** — endpoints → services → models. Endpoints never embed scoring or dedup math.
-- **Async end to end** — httpx, SQLAlchemy async, async connectors, async pipeline. CPU-bound work (embeddings) is offloaded to an executor.
-- **Never-crash provider chain** — every AI provider raises a typed error so `ProviderFactory` can fall through; the terminal fallback is a local, network-free summary.
-- **Honest telemetry** — connector and scheduler health are read from the DB and degrade to in-memory state rather than fabricating values.
-- **Append-only audit** — enforced at both the ORM event level and by a PostgreSQL trigger.
-- **Deterministic-by-default scoring** — priority is a transparent formula, not an LLM judgment.
-- **Bronze/silver/gold separation** — connectors write `raw_signals_bronze`; only the pipeline promotes to `signals` and `developments`.
+- Two deployable services (`backend/` FastAPI, `frontend/` Next.js) in one repo, contract-synced via `contracts/openapi.json`.
+- Ingestion decoupled from intelligence: connectors only write `raw_signals_bronze`; `PipelineRunner` promotes unpromoted bronze rows through the graph.
+- Linear state-machine pipeline (no conditional edges) — every stage always runs; failures accumulate in `state["errors"]` instead of aborting.
+- Singleton service instances exported at module bottom (`embedding_service`, `priority_scorer`, `vector_query_service`, `provider_factory`).
+- Deterministic-first design: priority scoring, routing, fingerprints, and action suggestions are computed in application code; LLMs only fill narrative fields.
 
 ## Layers
 
-**Presentation (`frontend/`):**
-- Purpose: render role-scoped workspaces and stream copilot answers
-- Location: `frontend/app/`, `frontend/components/`, `frontend/context/`
-- Contains: App Router pages, client components, auth provider, typed API client
-- Depends on: the FastAPI REST + SSE surface only
-- Used by: browser clients
+**API layer (`backend/app/api/`):**
+- Purpose: HTTP contract, auth/RBAC/CSRF enforcement, validation.
+- Location: `backend/app/api/v1/endpoints/`, shared deps in `backend/app/api/deps.py`.
+- Contains: routers with `response_model`, Pydantic request models defined locally in some modules (e.g. `search.py` `SearchRequest`).
+- Depends on: `app.db.session.get_db`, `app.models`, `app.schemas`, `app.services`, `app.workflows.runner`.
+- Used by: `backend/app/main.py` router registration.
 
-**API (`backend/app/api/`):**
-- Purpose: HTTP boundary — validation, auth, RBAC, rate limiting, response shaping
-- Location: `backend/app/api/v1/endpoints/` (11 modules, 47 route handlers), `backend/app/api/deps.py`
-- Contains: route handlers, Pydantic schemas, dependency wiring
-- Depends on: services, models, core
-- Used by: the frontend and diagnostic clients
+**Workflow layer (`backend/app/workflows/`):**
+- Purpose: 11-node intelligence pipeline orchestration.
+- Location: `graph.py` (wiring), `state.py` (contract), `runner.py` (DB lifecycle), `nodes/` (stages).
+- Contains: `node_ingest → node_validate → node_embed → node_nlp_extract → node_ontology_enrich → node_confluence → node_lifecycle → node_redteam → node_missing_signal → node_synthesize → node_calibrate → END`.
+- Depends on: services, providers, models.
+- Used by: `pipeline.py` endpoint, `ingestion.py` `/ingestion/sync-live`, `services/scheduler.py`.
 
-**Service (`backend/app/services/`):**
-- Purpose: all domain logic, framework-agnostic
-- Location: `backend/app/services/` (19 modules)
-- Contains: `scoring.py`, `pii.py`, `deduplication.py`, `embeddings.py`, `confluence.py`, `redteam.py`, `routing.py`, `calibration.py`, `authority.py`, `provenance_urls.py`, `vector_query.py`, `scheduler.py`, `auth_service.py`, `ingestion.py`, `relevance.py`, `source_independence.py`, `embeddings_backfill.py`
-- Depends on: models, core, providers
-- Used by: endpoints, connectors, workflow nodes
+**Service layer (`backend/app/services/`):**
+- Purpose: reusable domain logic shared by nodes and endpoints.
+- Location: `backend/app/services/`.
+- Contains: `scoring.py`, `routing.py`, `calibration.py`, `confluence.py`, `deduplication.py`, `embeddings.py`, `vector_query.py`, `redteam.py`, `authority.py`, `relevance.py`, `pii.py`, `provenance_urls.py`, `source_independence.py`, `ingestion.py`, `auth_service.py`, `scheduler.py`.
+- Depends on: models, providers, config.
+- Used by: nodes and endpoints both (one contract, two consumers — see `search.py` docstring).
 
-**Ingestion (`backend/app/connectors/`):**
-- Purpose: fetch, retry, deduplicate, and persist raw source payloads
-- Location: `backend/app/connectors/`
-- Contains: `base.py` + 8 source adapters
-- Depends on: `services/deduplication.py`, `core/redact.py`, models
-- Used by: `services/scheduler.py`, `services/ingestion.py`, the ingestion endpoint
+**Ingestion layer (`backend/app/connectors/`):**
+- Purpose: fetch from public sources into bronze with per-source health telemetry.
+- Location: `backend/app/connectors/`, base class `base.py` (`SourceConnector`, `RawSignalPayload`, `ProfileRunResult`).
+- Registry: `ALL_CONNECTORS` list in `connectors/__init__.py` (instantiated at import).
+- Used by: `services/ingestion.py`, `services/scheduler.py`.
 
-**Intelligence (`backend/app/workflows/`):**
-- Purpose: transform bronze records into scored, routed, evidence-linked signals
-- Location: `backend/app/workflows/`
-- Contains: `graph.py`, `state.py`, `runner.py`, `nodes/` (11 nodes)
-- Depends on: services, providers, models
-- Used by: `services/scheduler.py` (post-ingestion), the pipeline endpoint
+**Provider layer (`backend/app/providers/`):**
+- Purpose: LLM execution with capability + privacy gates and fallback.
+- Location: `base.py` (abstract `LLMProvider`, `ProviderCapability`, `DataClassification`), `factory.py` (`provider_factory`), impls `gemma.py`, `gemini.py`, `grok.py`, `degraded.py`.
+- Depends on: `core/config.py` settings, `services/pii.py` scrubbing.
 
-**Provider (`backend/app/providers/`):**
-- Purpose: uniform LLM interface with capability negotiation and privacy gating
-- Location: `backend/app/providers/`
-- Contains: `base.py` (abstract + `ProviderCapability` + `DataClassification`), `gemma.py`, `gemini.py`, `grok.py`, `degraded.py`, `factory.py`
-- Depends on: `services/pii.py`, `core/config.py`
-- Used by: workflow nodes (notably `node_synthesize`)
+**Persistence (`backend/app/models/`, `backend/alembic/`):**
+- Purpose: single declarative metadata source for all tables; migrations in `backend/alembic/versions/` numbered `001_…` to `015_…`.
+- Note: most tables live in `backend/app/models/__init__.py` (one large module); auth tables in `backend/app/models/auth.py`.
 
-**Data (`backend/app/models/`, `backend/app/db/`):**
-- Purpose: schema, sessions, seeding, advisory locks
-- Location: `backend/app/models/__init__.py`, `backend/app/models/auth.py`, `backend/app/db/session.py`, `backend/app/db/seed.py`
-- Contains: 22 ORM tables, async session factory, lock helpers, idempotent seeders
-- Depends on: `core/config.py`
-- Used by: every other backend layer
+**Frontend presentation (`frontend/`):**
+- Purpose: role-persona workspace UI.
+- Location: routes in `frontend/app/`, components in `frontend/components/<feature>/`, data access only through `frontend/lib/api.ts`.
+- Depends on: REST API via `NEXT_PUBLIC_API_URL` (default `http://localhost:8000/api/v1`).
 
 ## Data Flow
 
-### Primary Request Path (authenticated signal read)
+### Primary Request Path (signal → UI)
 
-1. Browser loads a workspace; `AuthContext` bootstraps via `GET /api/v1/auth/me` (`frontend/context/AuthContext.tsx`)
-2. Client calls `fetchSignals()` (`frontend/lib/api.ts`) with `credentials: 'include'`
-3. `GET /api/v1/signals` handler resolves auth + RBAC (`backend/app/api/v1/endpoints/signals.py:404`, `backend/app/api/deps.py:get_current_user`)
-4. Handler applies role scoping and query filters, reads `signals` via SQLAlchemy async
-5. `mapSignal()` normalizes the payload (`frontend/lib/mappers.ts`) → `SignalCard` / `SignalDetailWorkspace`
+1. Connector fetch: `backend/app/connectors/*.py` → `RawSignalPayload` → bronze insert in `backend/app/services/deduplication.py` (`check_and_persist_bronze`).
+2. Promotion: `backend/app/api/v1/endpoints/ingestion.py:trigger_ingest_and_pipeline_sync` → `PipelineRunner.run` (`backend/app/workflows/runner.py:44`) reads unpromoted `raw_signals_bronze` rows.
+3. Graph execution: `self._graph.ainvoke(initial_state)` (`backend/app/workflows/runner.py:136`) runs all 11 nodes over `MetaRadarState`.
+4. Persistence: `PipelineRunner._persist_state_to_db` (`backend/app/workflows/runner.py:178`) upserts `signals` (pgvector embedding, fingerprint conflict key), inserts `developments`/`confluences`, marks bronze rows promoted only when silver insert succeeded.
+5. API read: `GET /api/v1/signals` in `backend/app/api/v1/endpoints/signals.py:407` → `_serialize_signal` → `SignalSchema`.
+6. UI: `frontend/lib/api.ts` `apiFetch` → `frontend/components/signals/SignalList.tsx` local state render.
 
-### Ingestion → Intelligence Pipeline (autonomous)
+### Ingestion + Intelligence Sync (manual or scheduled)
 
-1. `SourceScheduler` boots in the FastAPI lifespan (`backend/app/main.py`)
-2. One asyncio worker per connector, staggered 2–15 s, guarded by a global `Semaphore(4)` (`backend/app/services/scheduler.py`)
-3. Worker acquires a distributed advisory lock (`try_advisory_lock`, `backend/app/db/session.py`) — PostgreSQL fallback when Redis is absent
-4. `IngestionService.run_connectors()` executes each YAML profile; `SourceConnector._fetch_with_retry()` handles backoff
-5. `check_and_persist_bronze()` (`backend/app/services/deduplication.py`) writes to `raw_signals_bronze` with a content hash
-6. `_persist_health_log()` records telemetry to `source_health_logs` and updates `sources`
-7. **Trigger condition:** only when `new_records_discovered > 0` does the worker run `PipelineRunner.run(batch_size=50)`
-8. `PipelineRunner` creates a `pipeline_runs` row, fetches unpromoted bronze rows, and invokes the compiled LangGraph
-9. `_persist_state_to_db()` upserts `signals` (fingerprint conflict key), inserts `developments` and `confluences`, and promotes bronze rows — **only those that persisted successfully**
+1. Entry: `POST /api/v1/ingestion/sync-live` (`backend/app/api/v1/endpoints/ingestion.py:61`) or scheduler tick (`backend/app/services/scheduler.py`, one asyncio task per connector with PG advisory lock).
+2. `IngestionService.run_connectors` (`backend/app/services/ingestion.py:31`) executes each connector's profiles → bronze + `SourceHealthLog`.
+3. `PipelineRunner.run` promotes bronze → silver/gold (only if new/changed records exist in the scheduler path).
+4. Response derives honest status from per-source results (`success`/`partial`), never unconditional success.
 
-### 11-Node LangGraph Pipeline
+### Ask Athena (RAG) path
 
-Linear, no conditional edges (`backend/app/workflows/graph.py`), state contract in `backend/app/workflows/state.py`:
+1. `POST /api/v1/athena` (`backend/app/api/v1/endpoints/signals.py:1539`) or SSE `/athena/stream` (`:1641`).
+2. `_retrieve_athena_evidence` (`:1420`) → `vector_query_service.search` hybrid cosine retrieval over `signals.embedding`.
+3. `provider_factory.execute_task` fills the answer; `node_synthesize` uses the same factory (`backend/app/workflows/nodes/synthesize.py:131`).
 
-```text
-node_ingest → node_validate → node_embed → node_nlp_extract → node_ontology_enrich
-  → node_confluence → node_lifecycle → node_redteam → node_missing_signal
-  → node_synthesize → node_calibrate → END
-```
-
-- **`node_ingest`** — normalizes incoming raw signals
-- **`node_validate`** — produces the canonical `validated_signals` list
-- **`node_embed`** — enriches in place via `embedding_service`
-- **`node_nlp_extract`** — entities and claims
-- **`node_ontology_enrich`** — maps to `config/haemophilia.yaml` assets/modalities
-- **`node_confluence`** — 48h multi-source linkage (`services/confluence.py`)
-- **`node_lifecycle`** — 7-stage FSM advancement
-- **`node_redteam`** — rule A–S contradiction screening (`services/redteam.py`)
-- **`node_missing_signal`** — silence/overdue detection over `watch_items`
-- **`node_synthesize`** — provider-chain intelligence + four-question brief; produces `model_metadata`
-- **`node_calibrate`** — applies calibrated routing/scoring weights
-
-**Reducer semantics (`backend/app/workflows/state.py`):** accumulating channels use `Annotated[List, operator.add]`; `validated_signals` uses a custom `replace_list` reducer because both `validate` and `embed` re-emit the whole list — `operator.add` would duplicate every signal. `calibration_weights` and `node_statuses` use `merge_dicts`.
-
-**State Management:** LangGraph channel reducers only. No global mutable pipeline state. `PipelineRunner` serializes runs with a module-level `asyncio.Lock` (`_pipeline_concurrency_lock`).
-
-### Athena Copilot Streaming
-
-1. Client posts to `/api/v1/athena/stream` (`backend/app/api/v1/endpoints/signals.py:1630`)
-2. Backend retrieves grounded evidence, runs the provider chain, emits SSE
-3. Frontend reads the stream in `frontend/lib/api.ts`; citations render as `AthenaEvidenceCitation` chips in `frontend/components/intelligence/AthenaWorkspace.tsx`
-
-### Approval Workflow
-
-1. A non-leadership role posts `/api/v1/signals/{id}/request-approval` (`signals.py:792`) → `approval_requests` row (`PENDING`)
-2. Leadership lists `/api/v1/signals/pending-approvals` (`signals.py:569`) via `PendingApprovalsPanel.tsx`
-3. Leadership resolves `/api/v1/signals/{id}/resolve-approval` (`signals.py:918`) — writes `audit_log` and updates `signals.review_status`
+**State Management:**
+- Backend: no server session state; per-run state is the `MetaRadarState` TypedDict passed through the graph; singleton services are stateless or self-contained.
+- Frontend: React local state per component + `AuthContext` (`frontend/context/AuthContext.tsx`) + `useLiveData` polling (`frontend/lib/hooks.ts`); no global store library (TanStack Query is NOT installed despite `AGENTS.md` claiming it — the custom hook is the actual mechanism).
 
 ## Key Abstractions
 
-**`SourceConnector` (`backend/app/connectors/base.py`):**
-- Purpose: uniform contract for 8 heterogeneous sources
-- Examples: `backend/app/connectors/pubmed.py`, `backend/app/connectors/clinical_trials.py`, `backend/app/connectors/ema.py`
-- Pattern: Template Method — base owns retry, bronze persistence, state I/O, health logging; subclasses implement `fetch_latest()` and `run_profile()`
+**`SourceConnector` (connectors/base.py):**
+- Purpose: uniform fetch/dedup/telemetry contract for every source.
+- Examples: `backend/app/connectors/pubmed.py`, `clinical_trials.py`, `fda.py`, `ema.py`, `newsapi.py`, `fierce_pharma.py`, `et_pharma.py`, `biopharma_dive.py`.
+- Pattern: subclass with `source_id`, query blocks loaded from `config/haemophilia.yaml`; registry list `ALL_CONNECTORS`.
 
-**`LLMProvider` + `ProviderCapability` (`backend/app/providers/base.py`):**
-- Purpose: capability-negotiated provider abstraction
-- Examples: `backend/app/providers/gemma.py`, `gemini.py`, `grok.py`, `degraded.py`
-- Pattern: Strategy + Chain of Responsibility; `factory.py:execute_task` walks the chain and catches typed errors
+**`MetaRadarState` (workflows/state.py):**
+- Purpose: the single data contract flowing through all 11 nodes.
+- Pattern: TypedDict with `Annotated[list, operator.add]` for accumulating collections and explicit `replace_list`/`merge_dicts` reducers where whole-value replacement is required (`validated_signals` must NOT append — see docstring at `backend/app/workflows/state.py:13`).
 
-**`DataClassification` (`backend/app/providers/base.py`):**
-- Purpose: the privacy vocabulary gating external transmission
-- Values: `PUBLIC`, `SYNTHETIC`, `CONFIDENTIAL`, `INTERNAL`, `PATIENT_IDENTIFIABLE`, `UNKNOWN`
-- Pattern: allow-list gate — only `PUBLIC`/`SYNTHETIC` may leave the environment
+**`LLMProvider` (providers/base.py):**
+- Purpose: capability- and classification-gated generation.
+- Pattern: `supports(capability)` + `generate_intelligence(...)`; `ProviderFactory.execute_task` walks the fallback chain and calls `validate_privacy_gate(classification)` before any cloud provider.
 
-**`MetaRadarState` (`backend/app/workflows/state.py`):**
-- Purpose: typed LangGraph channel contract
-- Pattern: `TypedDict` + per-channel reducers; `create_initial_state()` is the only constructor
+**`PipelineRunner` (workflows/runner.py):**
+- Purpose: DB-aware execution wrapper around the compiled graph.
+- Pattern: module-level `asyncio.Lock` (`_pipeline_concurrency_lock`) serializes all pipeline runs in-process; run lifecycle rows in `pipeline_runs`.
 
-**`PipelineRunner` (`backend/app/workflows/runner.py`):**
-- Purpose: DB lifecycle + persistence boundary around the pure graph
-- Pattern: Orchestrator — the graph is stateless w.r.t. the DB; the runner owns `pipeline_runs`, upserts, and bronze promotion
-
-**Routing resolution (`backend/app/services/routing.py`):**
-- Purpose: explainable function routing (`MEDICAL_AFFAIRS`, `REGULATORY`, `SAFETY`, `MARKET_ACCESS`, `COMMUNICATIONS`, `LEADERSHIP`)
-- Pattern: deterministic rule table from `config/haemophilia.yaml:baseline_routing_matrix`, overridable by calibration
+**`apiFetch` (frontend/lib/api.ts:246):**
+- Purpose: one transport for every frontend→backend call.
+- Pattern: attaches `credentials: 'include'`, injects `X-CSRF-Token` on mutations (fetching `/auth/csrf` on demand), retries idempotent requests on cold-start statuses (502/503/504) with backoff, raises `ApiError` with `x-request-id`.
 
 ## Entry Points
 
-**FastAPI ASGI app:**
+**Backend API (dev):**
 - Location: `backend/app/main.py` (`app = FastAPI(...)`)
-- Triggers: `uvicorn app.main:app` locally, or `backend/run.py` in production
-- Responsibilities: middleware, routers, lifespan seeding + scheduler
+- Triggers: `python start.py` (local orchestrator), `uvicorn app.main:app`, `docker-compose up` `backend` service.
+- Responsibilities: lifespan loads domain config, auto-seeds demo users/canonical sources, starts `SourceScheduler`; registers 11 routers under `/api/v1`.
 
-**Production backend entrypoint:**
+**Backend API (production, Render):**
 - Location: `backend/run.py`
-- Triggers: `startCommand: python run.py` on Render (`render.yaml`)
-- Responsibilities: run `alembic upgrade head` in a subprocess, then bind Uvicorn to `0.0.0.0:$PORT` — **always binds even if migrations fail**, so health/diagnostics stay reachable instead of crash-looping
+- Triggers: container start command (see `render.yaml`).
+- Responsibilities: runs `alembic upgrade head` + `app.db.seed`, then binds uvicorn to `$PORT` even if migrations fail (so health endpoints stay reachable).
 
-**Local launcher:**
-- Location: `start.py`
-- Triggers: `python start.py`
-- Responsibilities: start Docker backing services, apply migrations, launch backend + frontend
+**Frontend:**
+- Location: `frontend/app/layout.tsx` (providers), `frontend/app/page.tsx` (redirect `/login`), `frontend/app/[section]/page.tsx` (workspace switch), `frontend/app/signals/[signalId]/page.tsx` (detail), `frontend/app/login/page.tsx`.
+- Triggers: `pnpm --prefix frontend dev` / Netlify build (`netlify.toml`, base `frontend`).
 
-**Next.js frontend:**
-- Location: `frontend/app/layout.tsx` → `frontend/app/page.tsx` (redirects to `/login`) → `frontend/app/[section]/page.tsx`
-- Responsibilities: route all workspace sections through a single dynamic segment rendering `frontend/components/metaradar.tsx`
+**Pipeline (programmatic):**
+- Location: `backend/app/workflows/runner.py` `PipelineRunner.run`.
+- Triggers: `POST /api/v1/pipeline/run`, `POST /api/v1/ingestion/sync-live`, `SourceScheduler` (background).
 
-**Scheduler:**
-- Location: `backend/app/services/scheduler.py` (`SourceScheduler.get_instance()`)
-- Triggers: `lifespan` startup
-- Responsibilities: per-source worker loops, advisory locks, backoff, pipeline triggering
+**Launcher/orchestration:**
+- `start.py` (root): boots Docker Postgres/Redis + backend + frontend with telemetry and graceful shutdown.
+- `setup.py` (root): environment wizard.
 
 ## Architectural Constraints
 
-- **Threading / concurrency:** single asyncio event loop. `asyncio.Semaphore(4)` caps concurrent connectors; `asyncio.Lock` serializes pipeline runs. `EmbeddingService` offloads CPU ONNX inference to the default executor. `GemmaProvider` uses a `queue.Queue` + `threading` bridge when running GGUF in-process.
-- **Global state:** `backend/app/core/config.py` (`settings` singleton), `backend/app/providers/factory.py` (`provider_factory` singleton), `backend/app/services/embeddings.py` (module-level `_model`), `backend/app/workflows/runner.py` (`_pipeline_concurrency_lock`), `backend/app/services/scheduler.py` (`SourceScheduler._instance` + `_global_connector_semaphore`), `backend/app/api/deps.py` (`_rate_buckets`, `_auth_rate_buckets`).
-- **In-memory rate limiting:** the sliding-window buckets in `deps.py` are per-process, so they do **not** limit across multiple Render instances.
-- **Compatibility shims:** `backend/app/workflows/state.py:IntelligenceState = MetaRadarState`; `security.py:hash_session_token = hash_token`; several legacy `ScoreBreakdown` fields in `frontend/types/api.ts`.
-- **Contract is hand-maintained:** `frontend/types/api.ts` is a template inside `scripts/export_openapi.py` and is re-emitted verbatim; CI fails if the checked-in file drifts from the template.
-- **No conditional graph edges:** the pipeline is strictly linear; there is no retry or branch node.
+- **Threading:** Single asyncio event loop per backend process; pipeline runs serialized in-process via `asyncio.Lock`; connector fan-out capped by `asyncio.Semaphore(4)` (`backend/app/services/scheduler.py:19`); cross-process safety via PostgreSQL advisory locks (`backend/app/db/session.py`).
+- **Global state:** `provider_factory` (`backend/app/providers/factory.py:88`), `embedding_service`, `priority_scorer`, `vector_query_service` module singletons; `SourceScheduler._instance` singleton; rate-limit buckets as module dicts in `backend/app/api/deps.py:24`. All are treated as stateless.
+- **Circular imports:** none detected; nodes import services/providers, services import models, endpoints import runner/services — direction is strictly downward.
+- **Audit immutability:** `AuditLog` UPDATE/DELETE blocked by SQLAlchemy `before_update`/`before_delete` events (`backend/app/models/__init__.py`) plus a DB trigger (`block_audit_log_mutation`).
+- **Pipeline serialization:** only one pipeline execution per process at a time; concurrent API triggers queue on the lock.
+- **Contract lockstep:** Pydantic (`backend/app/schemas/`) and TS (`frontend/types/api.ts`) must stay in sync; regenerate via `python scripts/export_openapi.py`.
+- **Redis optional:** backend must boot with `REDIS_URL` unset/empty; no required Redis usage in app code paths.
 
 ## Anti-Patterns
 
-### Broad `except Exception` with `logger.warning`
+### Frontend god-file
 
-**What happens:** Persistence and state I/O paths swallow all exceptions and continue — e.g. `runner.py` wraps development/signal/confluence upserts in `try/except Exception` that only logs, and `_persist_health_log()` in `connectors/base.py` does the same.
-**Why it's wrong:** A schema or constraint regression can silently stop persisting signals while the pipeline still reports `completed` with a non-zero `signals_created`, hiding real data loss.
-**Do this instead:** Catch narrow, expected exceptions (`IntegrityError`, `SQLAlchemyError`) and re-raise or record into `state["errors"]` so `pipeline_runs.errors_count` reflects reality — the runner already has an `errors` channel for this.
+**What happens:** `frontend/components/metaradar.tsx` (3140 lines) contains `Shell` (app chrome, health polling, ingest button) plus ~15 exported page components (`DashboardPage`, `LifecyclePage`, `ConfluencePage`, `SignalsPage`, …), modals, and primitives (`Badge`, `Card`).
+**Why it's wrong:** Any workspace change touches this file; merge conflicts and review burden grow linearly; feature folders already exist but this file competes with them.
+**Do this instead:** New page/workzone code goes in `frontend/components/<feature>/<Name>Workspace.tsx` (pattern of `frontend/components/signals/SignalList.tsx`, `frontend/components/confluence/ConfluenceWorkspace.tsx`) and is imported by the switch in `frontend/app/[section]/page.tsx`. Only shared primitives (`Badge`, `Card`, `SectionTitle`) and `Shell` belong in `metaradar.tsx`.
 
-### Duplicated temporal imports inside functions
+### Oversized endpoint module
 
-**What happens:** `import urllib.parse` inside the `DATABASE_URL` validator (`backend/app/core/config.py`), `from app.models import SourceHealthLog, Source` and `from sqlalchemy import update` inside `_persist_health_log()` (`backend/app/connectors/base.py`), and `from app.db.session import ...` inside `main.py:lifespan`.
-**Why it's wrong:** Hides dependency cycles instead of resolving them and makes import-time failures surface late, at request time.
-**Do this instead:** Hoist to module scope; the auth imports in `main.py` are already deferred legitimately for seeding, so keep that one and fix the others.
+**What happens:** `backend/app/api/v1/endpoints/signals.py` is 1838 lines mixing signal CRUD, review/approval state machine, audit history, overview aggregation, and the entire Ask Athena RAG (incl. SSE streaming).
+**Why it's wrong:** Violates the one-router-per-domain layout used by the other 10 endpoint modules; hard to navigate and test.
+**Do this instead:** Keep handlers thin and delegate to `backend/app/services/`; when extending Athena, add a dedicated router module (e.g. `endpoints/athena.py`) registered in `backend/app/main.py` rather than growing `signals.py`.
 
-### Silent `pass` in exception handlers
+### Doc/config drift vs. actual graph
 
-**What happens:** `backend/app/services/scheduler.py` wraps the `next_scheduled_run` DB update in `except Exception: pass`.
-**Why it's wrong:** Scheduler telemetry silently goes stale, and the `/api/v1/scheduler` endpoint will report scheduling data that no longer matches reality — a direct violation of the honest-telemetry rule.
-**Do this instead:** Log at `warning` with `logger.warning("...", exc_info=True)` and leave the last known value untouched.
+**What happens:** Docs disagree on node count — `graph.py` docstring says 11 nodes (correct: 11 `add_node` calls), while `state.py:28` says "10-node", `pipeline.py` route description says "10-Node", and `runner.py:52` says "10-node". `AGENTS.md` claims TanStack Query v5, which is absent from `frontend/package.json`.
+**Why it's wrong:** Executors following stale docs write incorrect assumptions.
+**Do this instead:** Trust executable facts: 11 nodes in `backend/app/workflows/graph.py`; data fetching via `useLiveData` in `frontend/lib/hooks.ts`.
 
-### Duplicated PII label vocabularies
+### Nodes carry an optional DB session they mostly ignore
 
-**What happens:** `backend/app/services/pii.py:classify_payload()` returns `DataClassification.CONFIDENTIAL`, while `backend/app/api/v1/endpoints/signals.py:1654` uses the string `PATIENT_IDENTIFIABLE` for the same situation.
-**Why it's wrong:** The privacy gate blocks both today, but a future allow-list edit that whitelists one label would silently open the other.
-**Do this instead:** Converge on a single blocked label and reference the `DataClassification` enum everywhere instead of raw strings.
-
-### Star component with mixed concerns
-
-**What happens:** `frontend/components/metaradar.tsx` is 2,612 lines and owns navigation, workspace routing, global search, ingestion controls, theme toggling, and layout — while also being the one file exempted from the banned-class style gate (`scripts/check-banned-classes.mjs` skips `metaradar.tsx`).
-**Why it's wrong:** The exemption means this file is the only place where raw `slate-*` and arbitrary hex colors may accumulate unchecked, and any change risks the whole shell.
-**Do this instead:** Extract the shell into focused components under `frontend/components/shell/` and remove the exemption so the gate can enforce tokens there too.
+**What happens:** `node_ingest(state, session=None)` accepts a session (`backend/app/workflows/nodes/ingest.py:40`), but the graph wires nodes as plain callables and `PipelineRunner` persists everything after `ainvoke`.
+**Why it's wrong:** Two competing persistence paths (in-node vs post-graph) invite duplicated writes.
+**Do this instead:** Treat nodes as pure state transforms; all DB reads/writes belong in `PipelineRunner` (`backend/app/workflows/runner.py`) or pre-graph fetches.
 
 ## Error Handling
 
-**Strategy:** Typed errors at boundaries; graceful degradation for optional infrastructure; fail-fast for security misconfiguration.
+**Strategy:** Fail soft inside the pipeline (accumulate), fail loud at the HTTP boundary (structured JSON), preserve CORS headers on unhandled errors.
 
 **Patterns:**
-- **Security fail-fast:** `validate_production_settings()` raises `RuntimeError` on default `SECRET_KEY`, `DEMO_MODE` in production, or wildcard CORS (`backend/app/core/config.py`)
-- **Provider degradation:** providers raise typed errors (`GeminiUnavailableError`, `OllamaUnavailableError`, `PermissionError`) that `ProviderFactory` catches to fall through (`backend/app/providers/factory.py`)
-- **Connector isolation:** `ConnectorFetchError` after bounded retries; failures are recorded as `FAILED`/`DEGRADED`/`RATE_LIMITED` rather than propagating into the scheduler loop (`backend/app/connectors/base.py`)
-- **Endpoint errors:** `HTTPException` with explicit status codes — 401 (no/expired session), 403 (RBAC, CSRF, origin), 429 (rate limit)
-- **Audit immutability:** `PermissionError` raised by ORM events and by the DB trigger (`backend/app/models/__init__.py`)
+- Global handler `backend/app/main.py:92` maps DB-flavored exceptions to 503 with a free-tier diagnostic message, everything else to 500; re-emits `Access-Control-Allow-*` so browsers don't mask errors as `TypeError: Failed to fetch`.
+- Nodes append `{node, error}` dicts to `state["errors"]` and set `node_statuses[node] = "FAILED"|"SUCCESS"`; pipeline status derived from error count (`completed`/`partial`/`failed` in `pipeline.py`).
+- `PipelineRunner` marks `pipeline_runs.status = failed` and re-raises (`backend/app/workflows/runner.py:165`).
+- Connectors raise `ConnectorFetchError` after retries; status resolved to `RunStatus` literal (`SUCCESS|PARTIAL|DEGRADED|FAILED|…`) per source.
+- Frontend: `ApiError` (`frontend/lib/errors.ts`) carries status/retryable/requestId; `formatError` renders titled messages; `apiFetch` retries idempotent cold-start failures before surfacing.
+- Per-row persistence failures in `_persist_state_to_db` are collected (`failed_signal_ids`) so bronze rows stay unpromoted and get retried next run.
 
 ## Cross-Cutting Concerns
 
-**Logging:** `structlog` JSON (`backend/app/core/logging.py`), correlation IDs via `CorrelationIdMiddleware`, secret redaction via `backend/app/core/redact.py`.
+**Logging:** structlog JSON logs configured in `backend/app/core/logging.py` (`configure_structlog(json_logs=True)` called at `backend/app/main.py:27`); per-module `logging.getLogger(__name__)` elsewhere. Correlation IDs injected by `CorrelationIdMiddleware` (`backend/app/core/middleware.py`), surfaced as `x-request-id` (consumed by frontend `apiFetch`).
 
-**Validation:** Pydantic v2 for all request/response contracts (`backend/app/schemas/`), `pydantic-settings` for config, and `config/haemophilia.yaml` validated into typed objects by `backend/app/core/domain_config.py`.
+**Validation:** Pydantic v2 request/response models; endpoint `response_model=` enforcement; `field_validator` normalization (e.g. `DATABASE_URL` → `postgresql+asyncpg://` in `backend/app/core/config.py:34`); frontend `types/api.ts` mirrored by contract export.
 
-**Authentication:** Session cookies (`metaradar_session`) signed with `itsdangerous`, verified against the `sessions` table with absolute + idle timeouts; CSRF via session-bound HMAC; RBAC via `require_role` (`backend/app/api/deps.py`).
+**Authentication:** Signed session cookie (`SESSION_COOKIE_NAME`) + optional Bearer, enforced by `get_current_user` (`backend/app/api/deps.py:86`) with 8h absolute / 1h idle timeouts; RBAC via `require_role(...)` factory (`:154`); session-bound HMAC CSRF on mutations (`require_csrf`, `:166`); pre-auth origin validation + login rate limit (`:45`, `:68`); optional `X-API-Key` for mutations when `METARADAR_API_KEY` set.
 
-**Privacy:** `PIIPHIScrubber` regex redaction (8 patterns) plus `DataClassification` allow-list gating at every external provider boundary.
+**Security headers/PII:** `SecurityHeadersMiddleware` (`backend/app/core/middleware.py:76`); text redaction helpers in `backend/app/core/redact.py`; PII/PHI pattern scrubbing in `backend/app/services/pii.py` before any provider call.
+
+**Domain configurability:** Disease area, assets, confluence thresholds, and connector query blocks live in `config/haemophilia.yaml`, loaded through `backend/app/core/domain_config.py` (Pydantic models).
 
 ---
 
-*Architecture analysis: 2026-10-02*
+*Architecture analysis: 2026-12-03*

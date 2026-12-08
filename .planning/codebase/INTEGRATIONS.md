@@ -1,180 +1,137 @@
+---
+last_mapped_commit: 6ae5eed54790f275b48bebadf43b28acbb305bb6
+last_mapped_at: 2026-12-03
+---
 # External Integrations
 
-**Analysis Date:** 2026-10-02
+**Analysis Date:** 2026-12-03
 
 ## APIs & External Services
 
-### Ingestion Connectors (8 registered sources)
+**Data-source connectors** (all in `backend/app/connectors/`, instantiated in `backend/app/connectors/__init__.py` as `ALL_CONNECTORS`, polled by `backend/app/services/scheduler.py`):
 
-All connectors subclass `SourceConnector` (`backend/app/connectors/base.py`) and are instantiated as a module-level list in `backend/app/connectors/__init__.py:ALL_CONNECTORS`. Each loads per-source query profiles from `config/haemophilia.yaml:202-322` and persists **bronze rows only** — connectors never generate intelligence (`base.py` docstring, D-26).
+- **PubMed / NCBI E-utilities** — biomedical literature search
+  - Endpoints: `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi`, `efetch.fcgi`
+  - Client: `httpx` via `backend/app/connectors/base.py` (`SourceConnector._fetch_with_retry`)
+  - Auth: optional `NCBI_API_KEY` query param + `NCBI_TOOL`/`NCBI_EMAIL` (`backend/app/connectors/pubmed.py:80-110`, `backend/app/core/config.py:156-158`)
+  - File: `backend/app/connectors/pubmed.py`
+- **ClinicalTrials.gov API v2** — trial registry studies
+  - Endpoint: `https://clinicaltrials.gov/api/v2/studies` (`backend/app/connectors/clinical_trials.py:31`)
+  - Auth: none (public API)
+- **NewsAPI.org** — news aggregation
+  - Endpoint: `https://newsapi.org/v2/everything` (`backend/app/connectors/newsapi.py:34`)
+  - Auth: `X-Api-Key` header from `NEWSAPI_KEY` (or legacy `NEWS_API_KEY`) — key **required**; missing key returns a `CONFIGURATION_ERROR` (`backend/app/core/config.py:199-202`)
+- **openFDA** — FDA drug approvals
+  - Endpoint: `https://api.fda.gov/drug/drugsfda.json` (`backend/app/connectors/fda.py:32`)
+  - Auth: optional `OPENFDA_API_KEY` for higher rate limits; also pulls MedWatch RSS (`https://www.fda.gov/safety/medwatch`)
+- **RSS feeds (keyless)** — parsed with stdlib XML in connector modules:
+  - EMA: `https://www.ema.europa.eu/en/medicines/rss` (`backend/app/connectors/ema.py:32`)
+  - Fierce Pharma: `https://www.fiercepharma.com/rss/xml` (`backend/app/connectors/fierce_pharma.py:32`)
+  - Economic Times Pharma: `https://pharma.economictimes.indiatimes.com/rss/topstories` (`backend/app/connectors/et_pharma.py:32`)
+  - BioPharma Dive: `https://www.biopharmadive.com/feeds/news/` (`backend/app/connectors/biopharma_dive.py:33`)
 
-| Connector | Class / Module | Upstream endpoint | Auth | Freshness class |
-|-----------|----------------|-------------------|------|-----------------|
-| PubMed | `PubMedConnector` — `backend/app/connectors/pubmed.py:29` | NCBI E-utilities `esearch.fcgi` + `efetch.fcgi` | `NCBI_API_KEY` (optional), `NCBI_TOOL`, `NCBI_EMAIL` | `batch` |
-| ClinicalTrials.gov | `ClinicalTrialsConnector` — `backend/app/connectors/clinical_trials.py:26` | `https://clinicaltrials.gov/api/v2/studies` | None (public) | `near_real_time` |
-| openFDA | `OpenFDAConnector` — `backend/app/connectors/fda.py:28` | `https://api.fda.gov/drug/drugsfda.json` + FAERS/MedWatch | `OPENFDA_API_KEY` (optional, raises rate limits) | `adapter_ready` |
-| EMA | `EMARSSConnector` — `backend/app/connectors/ema.py:28` | `https://www.ema.europa.eu/en/medicines/rss` | None | `adapter_ready` |
-| NewsAPI | `NewsAPIConnector` — `backend/app/connectors/newsapi.py:30` | `https://newsapi.org/v2/everything` | `NEWSAPI_KEY` or `NEWS_API_KEY` **required** | `delayed` |
-| BioPharma Dive | `BioPharmaDiveRSSConnector` — `backend/app/connectors/biopharma_dive.py:29` | `https://www.biopharmadive.com/feeds/news/` | None | `delayed` |
-| Fierce Pharma | `FiercePharmaRSSConnector` — `backend/app/connectors/fierce_pharma.py:28` | `https://www.fiercepharma.com/rss/xml` | None | `delayed` |
-| ET Pharma | `ETPharmaRSSConnector` — `backend/app/connectors/et_pharma.py:28` | `https://pharma.economictimes.indiatimes.com/rss/topstories` | None | `delayed` |
+**AI / LLM providers** (fallback chain implemented in `backend/app/providers/factory.py` — Local Gemma → Gemini → Grok → deterministic degraded mode):
 
-**Connector contract** (`backend/app/connectors/base.py`):
-- `_fetch_with_retry()` — bounded exponential backoff + jitter, `max_retries=3`, `retry_base_delay_s=1.5`, `timeout_s=30.0`. Deliberately no `tenacity` dependency.
-- `RunStatus` literal vocabulary: `SUCCESS`, `NO_NEW_DATA`, `CONNECTED`, `PARTIAL`, `DEGRADED`, `FAILED`, `CONFIGURATION_ERROR`, `RATE_LIMITED`, `TIMEOUT`, `STALE`.
-- `_persist_health_log()` writes `source_health_logs` and updates the live `sources` row; `redact_text()` scrubs error detail before persistence.
-- RSS/XML sources parse with **stdlib `xml.etree`**, not `feedparser`.
+- **Google Gemini** — cloud reasoning (free tier)
+  - Endpoint: `https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent` (`backend/app/providers/gemini.py:36,110`), model `gemini-2.5-flash`, raw `httpx` (no Google SDK installed)
+  - Auth: `GEMINI_API_KEY` (server-side only; injected via Render env, never exposed to client)
+  - **Privacy gate enforced before any transmission**: only `PUBLIC`/`SYNTHETIC` payloads pass `validate_privacy_gate()`; text additionally scrubbed by `PIIPHIScrubber` (`backend/app/providers/gemini.py:78,214`, `backend/app/services/pii.py:41`). `GENERATE_ACTIONS` capability deliberately excluded.
+- **xAI Grok** — optional hosted fallback
+  - Endpoint: `https://api.x.ai/v1/chat/completions` (`backend/app/providers/grok.py:24`)
+  - Auth: `XAI_API_KEY` (alias `GROK_API_KEY`), gated by `ENABLE_GROK_FALLBACK` (default `false`); same privacy gate as Gemini
+- **Local Gemma (dual engine)** — default reasoning
+  - **Ollama daemon**: `OLLAMA_HOST` (default `http://localhost:11434`), model `gemma3:4b` (`backend/app/providers/gemma.py:80`, `docker-compose.yml` service `ollama`)
+  - **GGUF via llama-cpp-python**: scans root `models/*.gguf` (`backend/app/providers/gemma.py:34-52`); `llama-cpp-python` is optional and not in `requirements.txt`
+- **Degraded "BART" mode** — never-crash terminal fallback (`backend/app/providers/degraded.py`): deterministic truncation/bullet formatting, no external call, metadata reports `reasoning_available=false`, `actions_available=false`.
 
-**NewsAPI quota governor** — when `quota_remaining < 15`, `backend/app/services/scheduler.py` deliberately skips the cycle and forces a 90-minute backoff to protect the 100/day free tier.
-
-### AI / LLM Providers
-
-| Provider | Module | Transport | Auth | Capabilities |
-|----------|--------|-----------|------|--------------|
-| Local Gemma | `backend/app/providers/gemma.py` | GGUF via `llama-cpp-python` (if installed) **or** Ollama HTTP `OLLAMA_HOST` | none | summarize, classify, reason, structured_output, generate_actions |
-| Cloud Gemini | `backend/app/providers/gemini.py` | `https://generativelanguage.googleapis.com/v1beta/models` via `httpx` | `GEMINI_API_KEY` | summarize, classify, reason, structured_output — **`GENERATE_ACTIONS` deliberately excluded** |
-| xAI Grok | `backend/app/providers/grok.py` | xAI REST via `httpx` | `XAI_API_KEY` or `GROK_API_KEY` | opt-in fallback, gated by `ENABLE_GROK_FALLBACK` |
-| BART "degraded" | `backend/app/providers/degraded.py` | **in-process string truncation, no network, no model** | none | summarize only |
-
-**Fallback chain** (`backend/app/providers/factory.py:execute_task`):
-`local Gemma` → `Gemini (if key + AI_PROVIDER allows + privacy gate passes)` → `Grok (if enabled + privacy gate passes)` → `BART degraded factual summary`.
-
-**Privacy gate** — mandatory, synchronous, enforced immediately before any external transmission:
-- `GeminiProvider.validate_privacy_gate()` (`gemini.py`) allows **only** `PUBLIC` and `SYNTHETIC`; rejects `PATIENT_IDENTIFIABLE`, `CONFIDENTIAL`, `INTERNAL`, `UNKNOWN`.
-- `GrokProvider.validate_privacy_gate()` applies the same allow-list (`backend/app/providers/grok.py`).
-- Both providers additionally run `PIIPHIScrubber.scrub()` on every evidence item and raise `PermissionError` if PII is detected (`gemini.py`).
-
-**Retry behaviour** — Gemini retries `408`, `429`, and `5xx` with exponential backoff + jitter up to `GEMINI_MAX_RETRIES`, raising `GeminiUnavailableError` on exhaustion so the factory falls through.
-
-### Embeddings
-
-- **Runtime:** `fastembed` (ONNX, CPU) — `backend/app/services/embeddings.py`
-- **Model:** `sentence-transformers/all-MiniLM-L6-v2`, revision `e4bb823e5956b6277b069d276b978c48a73507c7`, 384 dims, seq length 256 (`backend/app/core/config.py`)
-- **Execution:** synchronous ONNX inference offloaded via `asyncio.get_running_loop().run_in_executor`; module-level lazy singleton cached for process lifetime
-- **Backfill:** `backend/app/services/embeddings_backfill.py`
-- **External API:** none — fully local, no network calls
-
-### Semantic Search
-
-- `POST /api/v1/search` — `backend/app/api/v1/endpoints/search.py`
-- Vector query helpers: `backend/app/services/vector_query.py`; pgvector HNSW cosine over `signals.embedding`
+**Privacy boundary (mandatory for ALL external AI calls):**
+- `PIIPHIScrubber.scrub()` + `validate_privacy_gate()` block `PATIENT_IDENTIFIABLE`, `CONFIDENTIAL`, `INTERNAL`, `UNKNOWN` classifications before any egress (`backend/app/providers/base.py:15-21`, `backend/app/services/pii.py`).
 
 ## Data Storage
 
-**Primary database — PostgreSQL 16 + pgvector:**
-- Connection: `DATABASE_URL` (auto-normalized to `postgresql+asyncpg://`, password percent-encoded)
-- Local/dev: `docker-compose.yml` service `postgres`, image `pgvector/pgvector:pg16`, db `metaradar`
-- Production: **Supabase** Postgres, connection string synced into Render via `render.yaml` `DATABASE_URL: sync: false`
-- ORM: SQLAlchemy 2.0 async; migrations via Alembic (15 revisions)
-- Session factory: `backend/app/db/session.py` (`AsyncSessionLocal`, `async_session_factory`, `get_db`)
-- **Hybrid driver strategy:** `asyncpg` at runtime; `psycopg[binary]` for Alembic (sync migrations), driven by `backend/run.py` calling `alembic upgrade head` in a subprocess
+**Databases:**
+- **PostgreSQL 16 + native pgvector** — primary store (local: `pgvector/pgvector:pg16` in `docker-compose.yml`; production: Supabase free tier per `docs/DEPLOYMENT.md`)
+  - Connection: `DATABASE_URL` (normalized to `postgresql+asyncpg://` by validator in `backend/app/core/config.py:34-55`)
+  - Client: SQLAlchemy 2.0 async + asyncpg (`backend/app/db/session.py`, pool_size 10 / max_overflow 20 / pool_pre_ping)
+  - Migrations: Alembic, 16 revisions in `backend/alembic/versions/`, applied at deploy by `backend/run.py`
+  - Vectors: 384-dim `Vector` column on `signals` (`backend/app/models/__init__.py:294`) with HNSW index; hybrid retrieval in `backend/app/services/vector_query.py`
+  - WORM audit: append-only `audit_logs` guarded by PostgreSQL trigger `block_audit_log_mutation` (see `docs/rules/SECURITY_STANDARDS.md`)
 
-**Tables (22, `backend/app/models/__init__.py`, `backend/app/models/auth.py`):**
-`pipeline_runs`, `sources`, `source_health_logs`, `companies`, `assets`, `trials`, `developments`, `events`, `lifecycle_events`, `confluences`, `raw_signals_bronze`, `connector_state`, `evidence`, `signals`, `contradictions`, `calibration_runs`, `calibration_history`, `scoring_weights`, `signal_routing`, `calibration_feedback`, `watch_items`, `audit_log`, `approval_requests`, `users`, `sessions`
+**Caching / Queues:**
+- **Redis 7** (optional) — `redis://localhost:6379/0` via `REDIS_URL` (`redis.asyncio` in `backend/app/api/v1/endpoints/cache.py`). The backend MUST boot and operate when `REDIS_URL` is empty/disabled; `POST /api/v1/cache/clear` returns `cache_unavailable` gracefully.
 
-**Immutability control:**
-- SQLAlchemy `before_update` / `before_delete` events on `AuditLog` raise `PermissionError` (`models/__init__.py`)
-- Matching PostgreSQL trigger `block_audit_log_mutation`, created in `backend/alembic/versions/014_auditlog_user_correlation.py`
+**File Storage:**
+- Local filesystem only — root `models/` (GGUF weights, gitignored), `data/synthetic_signals.json` (demo seed), `logs/` (local process logs). No S3/object storage integration detected.
 
-**Caching / Locking — Redis 7 (optional):**
-- `REDIS_URL` is `Optional[str]` and defaults to `redis://localhost:6379/0` locally
-- Used for cross-instance coordination: `try_advisory_lock` / `release_advisory_lock` in `backend/app/db/session.py`
-- Production Render blueprint sets `REDIS_URL: ""` — the app must and does boot without Redis (`tests/test_redis_optional.py`)
-- Scheduler falls back to PostgreSQL advisory locks (`pg_try_advisory_lock`) when Redis is absent
-
-**File storage — local filesystem only:**
-- GGUF model files: `models/` (`settings.MODELS_DIR`)
-- Poster/report artifacts: `poster/`, `data/`, `logs/`
-- No S3/GCS/Azure blob integration detected
+**Embeddings:**
+- Computed in-process by fastembed (ONNX, CPU) — model `sentence-transformers/all-MiniLM-L6-v2` at 384 dims (`backend/app/services/embeddings.py`). No external embedding API.
 
 ## Authentication & Identity
 
-**Auth provider: custom, first-party.** No Auth0/Clerk/Cognito/Firebase.
-
-- **Password hashing:** bcrypt via `backend/app/core/security.py:hash_password` / `verify_password`
-- **Session tokens:** `itsdangerous.TimestampSigner` → signed cookie `metaradar_session`; SHA-256 hash index persisted for lookup
-- **Timeouts:** absolute 8h (`SESSION_LIFETIME_SECONDS`), idle 1h (`SESSION_IDLE_TIMEOUT_SECONDS`)
-- **CSRF:** session-bound HMAC-SHA256 token in cookie `metaradar_csrf` + `X-CSRF-Token` header, verified by `require_csrf` (`backend/app/api/deps.py`)
-- **Pre-auth origin check:** `require_preauth_origin` — exact scheme/host/port match against `CORS_ORIGINS` (OWASP login-CSRF defense)
-- **RBAC:** `require_role(*roles)` dependency factory; `ADMIN` bypasses all role checks (`deps.py`)
-- **Rate limiting:** in-memory sliding window — `auth_rate_limit` (5/min) and `mutation_rate_limit` (60/min), both per client IP
-- **API key:** optional `X-API-Key` gate via `require_mutation_auth` when `METARADAR_API_KEY` is set
-- **Split-origin production posture** (`render.yaml`): `SESSION_COOKIE_SAMESITE=none` + `SESSION_COOKIE_SECURE=true`, with `CORS_ORIGINS` pinned to the Netlify origin
-
-**Endpoints:** `backend/app/api/v1/endpoints/auth.py` — `POST /auth/login`, `POST /auth/demo-login`, `POST /auth/logout`, `GET /auth/me`, `GET /auth/csrf`
+**Auth Provider:**
+- **Custom session-cookie auth — no external IdP** (no OAuth/OIDC/JWT/Supabase-Auth usage found in code; JWT appears only in design docs `docs/3_SOFTWARE_DESIGN_DOCUMENT.md`, not implementation).
+  - Implementation: `backend/app/core/security.py` + `backend/app/services/auth_service.py` + `backend/app/api/deps.py`
+  - Password hashing: bcrypt (`hash_password`/`verify_password`)
+  - Session: random token → SHA-256 hash stored in `sessions` table; cookie `metaradar_session` signed with `itsdangerous.TimestampSigner(SECRET_KEY)`; absolute TTL `SESSION_LIFETIME_SECONDS` (8h) + idle timeout `SESSION_LIFETIME` idle `SESSION_IDLE_TIMEOUT_SECONDS` (1h)
+  - CSRF: double-submit cookie `metaradar_csrf` + `X-CSRF-Token` header, HMAC-SHA256 bound to session (`generate_session_bound_csrf`); enforced by `require_csrf`/`require_mutation_auth` (`backend/app/api/deps.py:166,211`)
+  - Cookie hardening: `SameSite` defaults to `none`+`Secure` in production (`config.py:85-98`); set in `render.yaml`
+  - Rate limits: `AUTH_RATE_LIMIT_PER_MINUTE` (5), `MUTATION_RATE_LIMIT_PER_MINUTE` (60)
+  - Roles: seeded demo personas per role (`backend/app/services/auth_service.py`, `DEMO_PASSWORD_*` settings) with `require_role(...)` RBAC dependency
+- **Optional service-to-service key:** `X-API-Key` header checked when `METARADAR_API_KEY` is set; local dev stays open when unset (`backend/app/api/deps.py:212-215`)
+- **Frontend:** cookie-based with `credentials: 'include'` + CSRF header attachment in `apiFetch` (`frontend/lib/api.ts:246-276`); auth state in `frontend/context/AuthContext.tsx`.
 
 ## Monitoring & Observability
 
-**Error tracking:** none detected — no Sentry, Datadog, New Relic, or Rollbar integration.
+**Error Tracking:**
+- None (no Sentry/Datadog/OTel SDK detected).
 
 **Logs:**
-- `structlog` JSON rendering configured in `backend/app/core/logging.py` (`configure_structlog(json_logs=True)`)
-- `asgi-correlation-id` + `CorrelationIdMiddleware` (`backend/app/core/middleware.py`) stamp a correlation ID on every request; it is persisted to `audit_log.correlation_id`
-- Secret redaction helper: `backend/app/core/redact.py` (`redact_text`, `redact_mapping`)
-
-**Health & telemetry endpoints** (`backend/app/api/v1/endpoints/health.py`):
-- `GET /api/v1/health` — liveness
-- `GET /api/v1/health/ready` — readiness (DB connectivity)
-- `GET /api/v1/health/models` — provider/model metadata
-- `GET /api/v1/health/connectors` — per-source connector health
-- `GET /api/v1/sources/health` — `observability.py:98`, `SourceRegistryItem` list
-- `GET /api/v1/observability/activity` — `observability.py:19`
-- `GET /api/v1/scheduler` — `observability.py:250`, live scheduler job state (intervals, backoff, last status)
-
-Honest-telemetry contract: connector health degrades to in-memory state when the DB is unreachable and never fabricates values (`backend/app/connectors/base.py:get_status`, D-22).
+- **structlog** JSON logs (`backend/app/core/logging.py`, `configure_structlog(json_logs=True)` in `backend/app/main.py`), with a `_scrub_secrets` processor redacting `api_key|password|token|secret|authorization|jwt` patterns (`backend/app/core/logging.py:12`, regex in `backend/app/core/redact.py:16`).
+- **Request correlation:** custom `CorrelationIdMiddleware` emits `x-request-id` (`backend/app/core/middleware.py:11`, `asgi-correlation-id` also in requirements).
+- **Health/observability endpoints:** `backend/app/api/v1/endpoints/health.py` (`/health`, `/health/ready`, `/health/models`, `/health/connectors`), `backend/app/api/v1/endpoints/observability.py` (`/observability/activity`, `/sources/health`, `/scheduler`).
+- Scheduler status exposed at `/api/v1/scheduler` for autonomous connector ingestion (`backend/app/services/scheduler.py`).
+- No frontend error tracking; local `logs/frontend.log` written by `start.py`.
 
 ## CI/CD & Deployment
 
 **Hosting:**
-- Frontend → **Netlify** (`netlify.toml`): base `frontend`, publish `.next`, plugin `@netlify/plugin-nextjs`, security headers (`X-Frame-Options: DENY`, `nosniff`, `strict-origin-when-cross-origin`, restrictive `Permissions-Policy`)
-- Backend → **Render** free web service (`render.yaml`): `region: oregon`, `branch: main`, build `pip install -r requirements.txt`, start `python run.py`, health check `/api/v1/health`
-- Blueprint env vars: `AI_PROVIDER=gemini`, `GEMINI_MODEL=gemini-2.5-flash`, `APP_ENV=production`, `DEMO_MODE=false`, `SECRET_KEY` auto-generated, `DATABASE_URL`/`CORS_ORIGINS`/`GEMINI_API_KEY` synced manually
+- **Frontend:** Netlify — `netlify.toml` (base `frontend`, `pnpm run build`, `@netlify/plugin-nextjs`, security headers X-Frame-Options DENY etc.), live URL `https://mtradar-app.netlify.app/`
+- **Backend:** Render free tier — `render.yaml` (`metaradar-api`, Python 3.13.5, `python run.py`, health check `/api/v1/health`), live URL `https://metaradar-api.onrender.com/`
+- **Database:** Supabase free tier PostgreSQL 16 + pgvector (`docs/DEPLOYMENT.md`); pauses after 7 days idle — app surfaces explicit "database paused" diagnostics (`backend/app/api/v1/endpoints/auth.py:101`)
+- **Local orchestration:** `docker-compose.yml` (postgres, redis, backend, backend-gpu, frontend, ollama) + `python start.py`
 
-**CI pipeline — GitHub Actions** (`.github/workflows/ci.yml`), triggers on push to `main`/`develop`/`feature/*` and PRs to `main`/`develop`:
-1. Service containers: `pgvector/pgvector:pg16` + `redis:7-alpine` with healthchecks
-2. Python 3.11 + pip cache on `backend/requirements.txt`
-3. `alembic upgrade head` then `python backend/app/db/seed.py`
-4. `pytest -v`
-5. `python scripts/export_openapi.py` then `git diff --exit-code frontend/types/api.ts` — **contract-drift gate**
-6. pnpm 9 + Node 22
-7. `tsc --noEmit` → `pnpm run check:banned-classes` → `pnpm lint` → `pnpm build`
-
-**No CD job exists** — deployment is Netlify/Render git-integration only.
+**CI Pipeline:**
+- **GitHub Actions** — `.github/workflows/ci.yml`, single job `test-and-verify` on push (`main`, `develop`, `feature/*`) and PRs:
+  1. Service containers: `pgvector/pgvector:pg16` + `redis:7-alpine`
+  2. Python 3.11 → `pip install -r backend/requirements.txt` → `alembic upgrade head` → `python backend/app/db/seed.py`
+  3. `pytest -v` (with `LLM_PROVIDER=local`)
+  4. Contract gate: `python scripts/export_openapi.py` then `git diff --exit-code frontend/types/api.ts`
+  5. pnpm 9 + Node 22 → `tsc --noEmit` → `pnpm run check:banned-classes` → `pnpm lint` → `pnpm build`
+- No auto-deploy workflow in-repo; Render/Netlify deploy on `main` push via their own integrations.
 
 ## Environment Configuration
 
-**Required env vars (production):**
-- `DATABASE_URL` — Postgres/Supabase connection string
-- `SECRET_KEY` — session signing (auto-generated on Render)
-- `CORS_ORIGINS` — exact Netlify origin, comma-separated
-- `GEMINI_API_KEY` + `GEMINI_MODEL` — cloud AI provider
-- `APP_ENV=production`, `DEMO_MODE=false`
-- `SESSION_COOKIE_SAMESITE=none`, `SESSION_COOKIE_SECURE=true`
-- `REDIS_URL` — set to `""` on Render (Redis optional)
+**Required env vars (critical):**
+- `DATABASE_URL` — Postgres connection (required in any non-local env; `render.yaml` marks it `sync: false`)
+- `SECRET_KEY` — session signing (Render auto-generates; production refuses the dev default)
+- `CORS_ORIGINS` — comma-separated allowlist (wildcard forbidden in production)
+- `GEMINI_API_KEY` — cloud AI (optional; falls back through chain when absent)
+- `NEXT_PUBLIC_API_URL` — frontend→backend base URL (`frontend/lib/api.ts:171`, defaults `http://localhost:8000/api/v1`)
 
-**Optional / connector vars:**
-- `NEWSAPI_KEY` (required for the NewsAPI connector to succeed — otherwise `CONFIGURATION_ERROR`)
-- `NCBI_API_KEY`, `NCBI_TOOL`, `NCBI_EMAIL`, `OPENFDA_API_KEY`
-- `XAI_API_KEY` / `GROK_API_KEY` (only when `ENABLE_GROK_FALLBACK=true`)
-- `METARADAR_API_KEY` (enables `X-API-Key` gate on mutating endpoints)
-- `OLLAMA_HOST`, `OLLAMA_MODEL` (local inference)
+**Optional/integration keys:**
+- `NEWSAPI_KEY` (required only for the NewsAPI connector), `NCBI_API_KEY`, `OPENFDA_API_KEY`, `XAI_API_KEY`/`GROK_API_KEY` + `ENABLE_GROK_FALLBACK`, `METARADAR_API_KEY`, `REDIS_URL`, `OLLAMA_HOST`/`OLLAMA_MODEL`, `DEMO_MODE` (must be `false` in production), `SESSION_COOKIE_SAMESITE`/`SESSION_COOKIE_SECURE`, `ENABLE_BACKGROUND_SCHEDULER` + `SCHEDULER_*` intervals.
 
 **Secrets location:**
-- Local: `.env` at repo root and/or `backend/.env` (present, gitignored — contents not read)
-- Reference template: `.env.example` (present, tracked)
-- Production: Render dashboard env vars (`sync: false` entries) and Netlify environment settings
-- **No secret manager (Vault/AWS Secrets Manager/Doppler) is integrated**
+- Root `.env` (gitignored; present locally — contents not examined) with `.env.example` as the committed template; production secrets injected via Render dashboard env vars and Netlify build env (per `docs/DEPLOYMENT.md`). Never committed — `.gitignore` excludes `.env`, `*.env`, `credentials*`.
 
 ## Webhooks & Callbacks
 
-**Incoming:** None. All integration traffic is outbound polling; connectors are invoked by the in-process `SourceScheduler` or by manual API calls.
+**Incoming:**
+- None — no webhook endpoints detected in `backend/app/api/`. Ingestion is pull-based via the in-process `SourceScheduler` (`backend/app/services/scheduler.py`, per-connector intervals 15–60 min, jitter 10%, exponential backoff, global semaphore of 4 concurrent fetches).
 
-**Outgoing:** None. No outbound webhooks, no Slack/Teams/email delivery.
-
-**Server-Sent Events (not a webhook, but a push channel):**
-- `POST /api/v1/athena/stream` — `backend/app/api/v1/endpoints/signals.py:1630`, streams Athena Copilot reasoning with inline citations
-- Consumed by `frontend/lib/api.ts` and `frontend/components/intelligence/AthenaWorkspace.tsx`
+**Outgoing:**
+- None — no outbound webhook/notify integrations (Slack/email/PagerDuty) detected. User-facing alerts are in-app only (`confluence` alerts, observability endpoints).
 
 ---
 
-*Integration audit: 2026-10-02*
+*Integration audit: 2026-12-03*

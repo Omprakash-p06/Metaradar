@@ -1,164 +1,188 @@
+---
+last_mapped_commit: 6ae5eed54790f275b48bebadf43b28acbb305bb6
+last_mapped_at: 2026-12-03
+---
 # Coding Conventions
 
-**Analysis Date:** 2026-10-02
+**Analysis Date:** 2026-12-03
+
+Canonical rule sources (read these before writing code):
+- `AGENTS.md` — repo-wide agent rules, quality gates, command reference
+- `docs/rules/ENGINEERING_STANDARDS.md` — stack boundaries, honesty telemetry, privacy-first
+- `docs/rules/DEVELOPMENT_WORKFLOW.md` — branch/commit conventions
+- `docs/rules/SECURITY_STANDARDS.md` — zero secret leaks, PII/PHI scrubbing
+- `docs/rules/DEFINITION_OF_DONE.md` — mandatory verification matrix
+- `docs/rules/ARCHITECTURE_RULES.md` — layer ownership and contract pipeline
 
 ## Naming Patterns
 
-**Files:**
-- Backend Python: `snake_case.py` — `backend/app/services/deduplication.py`, `backend/app/services/provenance_urls.py`, `backend/app/core/domain_config.py`
-- Backend tests: `test_*.py` (enforced by `pytest.ini:python_files = test_*.py`) — `tests/test_foundation.py`, `tests/test_contract_drift.py`, `tests/test_rbac.py`
-- Alembic migrations: `NNN_snake_case_description.py` — `backend/alembic/versions/013_auth_user_role_session.py`, `.../015_approval_requests.py`
-- Frontend component dirs: `kebab-case/` — `frontend/components/missing-signals/`, `frontend/components/star-portal/`
-- Frontend components: `PascalCase.tsx` — `frontend/components/signals/SignalDetailWorkspace.tsx`
-- Frontend modules: `camelCase.ts` — `frontend/lib/api.ts`, `frontend/lib/mappers.ts`, `frontend/lib/errors.ts`
-- Scripts: `snake_case.py` for Python (`scripts/export_openapi.py`), `kebab-case.mjs` for Node (`scripts/check-banned-classes.mjs`)
+**Backend files (Python, `backend/app/`):**
+- `snake_case.py`, named after the primary thing it owns: `backend/app/services/confluence.py`, `backend/app/providers/gemini.py`, `backend/app/api/v1/endpoints/signals.py`.
+- Layer suffixes are directories, not file names: `backend/app/services/`, `backend/app/providers/`, `backend/app/connectors/`, `backend/app/workflows/nodes/`, `backend/app/api/v1/endpoints/`.
 
-**Functions / methods:**
-- Python: `snake_case` — `resolve_canonical_provenance()`, `check_and_persist_bronze()`, `validate_production_settings()`
-- Private helpers: leading underscore — `SourceConnector._persist_bronze()`, `PipelineRunner._persist_state_to_db()`, `deps.py:_rate_buckets`
-- Async coroutines: no suffix; `async def` is the signal — `async def run_profile(...)`
-- React components: `PascalCase` — `SignalDetailWorkspace`, `EvidenceDrawer`, `ApprovalRequestModal`
-- React hooks: `use` prefix, defined in `frontend/lib/hooks.ts` or component scope — `useTheme`, `useAuth`
-- Frontend API functions: `camelCase` verb-first — `fetchSignals`, `fetchSignal`, `fetchConfluenceAlerts`, `getHealthReady`
-- Test functions: `test_snake_case` (enforced by `pytest.ini:python_functions = test_*`) — `test_gemini_capabilities_exclude_actions`
+**Backend functions / variables:**
+- `snake_case`. Module-level singletons are lowercase instances: `confluence_engine` (`backend/app/services/confluence.py`), `priority_scorer` (`backend/app/services/scoring.py`), `provider_factory` (`backend/app/providers/factory.py`), `embedding_service` (`backend/app/services/embeddings.py`).
+- Private helpers prefix `_`: `_serialize_signal()` in `backend/app/api/v1/endpoints/signals.py`, `_scrub_secrets()` in `backend/app/core/logging.py`, `_external_id_from_fingerprint()` in `backend/app/services/source_independence.py`.
 
-**Variables:**
-- Python: `snake_case`; DB/schema constants and enum-like values are `SCREAMING_SNAKE_CASE` or plain uppercase strings — `DataClassification.PUBLIC`, `"CONFIGURATION_ERROR"`, `"PENDING"`
-- Frontend: `camelCase`; module-level constants `SCREAMING_SNAKE_CASE` — `GEMINI_API_BASE` (Python), `BANNED_PATTERNS` (JS)
-- Booleans read as assertions: `has_gemini_key`, `is_production`, `is_synthetic`, `has_pii`, `new_records_discovered`, `failed_signal_ids`
+**Backend types:**
+- Classes `PascalCase`. Pydantic schemas use a role suffix: `HealthResponse`, `SignalSchema`, `ApprovalRequestCreate`, `ApprovalRequestResolve`, `ScoreBreakdownSchema` — all exported from `backend/app/schemas/__init__.py`.
+- SQLAlchemy models `PascalCase` with `__tablename__` snake_case plural: `PipelineRun` → `pipeline_runs` in `backend/app/models/__init__.py`; `User`, `Session` in `backend/app/models/auth.py`.
+- Enums are `class X(str, Enum)` with `UPPER_CASE` members: `ProviderCapability`, `DataClassification` in `backend/app/providers/base.py`.
+- Exceptions are `<Thing><Failure>…Error`: `OllamaUnavailableError` (`backend/app/providers/gemma.py`), `GeminiUnavailableError` (`backend/app/providers/gemini.py`), `GrokUnavailableError` (`backend/app/providers/grok.py`), `ConnectorFetchError` (`backend/app/connectors/base.py`), `EmbeddingError` (`backend/app/services/embeddings.py`), `SearchError` (`backend/app/services/vector_query.py`).
 
-**Types:**
-- Python: `PascalCase` for classes/Pydantic models — `RawSignalPayload`, `ProfileRunResult`, `ConnectorStatus`, `MetaRadarState`
-- `TypedDict` for graph state; `BaseModel` for I/O contracts
-- Enums subclass `str, Enum` so values serialize as plain strings — `ProviderCapability(str, Enum)`, `DataClassification(str, Enum)`
-- TypeScript: `PascalCase` interfaces/types — `Signal`, `ScoreBreakdown`, `ModelMetadata`, `ApprovalRequest`
-- Union string literals for closed vocabularies — `export type DataMode = "live" | "recorded_demo" | ...`
+**Frontend files:**
+- React components `PascalCase.tsx`, one exported component per file, named after the component: `frontend/components/signals/SignalCard.tsx`, `frontend/components/common/ErrorState.tsx`.
+- Full-page section components use the `XxxWorkspace.tsx` suffix: `frontend/components/intelligence/AthenaWorkspace.tsx`, `frontend/components/calibration/CalibrationWorkspace.tsx`.
+- Non-component modules are `camelCase.ts`: `frontend/lib/api.ts`, `frontend/lib/mappers.ts`, `frontend/lib/hooks.ts`, `frontend/lib/errors.ts`, `frontend/lib/utils.ts`.
+- Route files are Next.js App Router conventions: `frontend/app/page.tsx`, `frontend/app/[section]/page.tsx`, `frontend/app/signals/[signalId]/page.tsx`.
+
+**Frontend identifiers:**
+- Props interfaces are exported and suffixed `Props`: `export interface SignalCardProps`, `export interface ErrorStateProps`.
+- Hooks are `useXxx`: `useLiveData` in `frontend/lib/hooks.ts`, `useAuth` in `frontend/context/AuthContext.tsx`.
+- Classes/records: `camelCase` functions, `PascalCase` components/types.
+
+**Tests:**
+- Files `tests/test_<topic>.py` (flat directory, no unit/integration split). Functions `test_<behavior>` / `test_<subject>_<expectation>`.
+
+**Git branches and commits:**
+- Branches: `feature/*`, `fix/*`, `refactor/*`, `security/*`, `docs/*` (`docs/rules/DEVELOPMENT_WORKFLOW.md`). Never push to `main`.
+- Conventional Commits with optional scope: `feat(auth):`, `fix(deploy):`, `fix(ci):`, `docs(codebase):`, `refactor(backend):`, `chore(deploy):`, `test:`, `security:`.
 
 ## Code Style
 
 **Formatting:**
-- **Python:** no formatter is configured — no `black`, `ruff`, `isort`, or `pre-commit`. Style is maintained by hand-consistency.
-- **TypeScript/JS:** no Prettier or Biome config detected. Formatting is Next.js/ESLint-driven only.
-- Observed Python style: 4-space indent, double quotes for strings, docstrings on every module and public class, `f"..."` for interpolation, no trailing whitespace, no enforced line limit (some lines exceed 120 chars, e.g. in `backend/app/workflows/runner.py`).
+- No Prettier, Biome, Black, Ruff, or `pyproject.toml`/`setup.cfg` is present — formatting is hand-maintained. Match the surrounding file rather than reformatting it.
+- Python: 4-space indent, ~120 char lines tolerated in `backend/app/api/v1/endpoints/signals.py` (the largest file at 1838 lines).
+- TypeScript: single quotes, no semicolons in `frontend/lib/*.ts` and most components (e.g. `frontend/lib/errors.ts`, `frontend/components/common/ErrorState.tsx`). `frontend/components/metaradar.tsx` mixes both — follow the file you are editing.
 
 **Linting:**
-- **Frontend:** `frontend/eslint.config.mjs` (flat config) using only `@next/eslint-plugin-next` with `recommended` + `core-web-vitals` rules. Ignores `.next/`, `node_modules/`, `out/`, `build/`, `src/`.
-- **Backend:** no linter (no `flake8`, `pylint`, `ruff`, `mypy`).
-- **Custom style gate:** `scripts/check-banned-classes.mjs`, invoked as `pnpm run check:banned-classes` and enforced in CI. It rejects, across `frontend/components/**/*.tsx`:
-  - `bg-slate-\d+`, `text-slate-\d+`, `border-slate-\d+` and their `dark:` variants
-  - Arbitrary hex colors: `bg-[#...]`, `text-[#...]`, `border-[#...]` and their `dark:` variants
-  - Comment lines are skipped; **`metaradar.tsx` is explicitly exempted** by filename check.
-  - **Use design tokens instead** — the intent is that all color comes from CSS variables/token utilities.
+- Frontend: ESLint flat config at `frontend/eslint.config.mjs` — only `@next/eslint-plugin-next` `recommended` + `core-web-vitals` rules are enabled. Ignores `.next/`, `node_modules/`, `out/`, `build/`, `src/`.
+- Backend: no linter configured. Enforcement is by review + `tests/test_codebase_concerns.py`.
+- Custom gate: `node scripts/check-banned-classes.mjs` (run as `pnpm run check:banned-classes` from `frontend/`). It scans `frontend/components/**/*.tsx` (skipping `metaradar.tsx`) and **fails on**:
+  - `bg-slate-*`, `text-slate-*`, `border-slate-*` (and `dark:` variants)
+  - arbitrary hex `bg-[#...]`, `text-[#...]`, `border-[#...]` (and `dark:` variants)
+  - Use design tokens / CSS variables instead: `style={{ background: 'color-mix(in srgb, var(--danger) 8%, var(--surface))' }}` as in `frontend/components/common/ErrorState.tsx`, or token Tailwind classes.
 
-**Type checking:**
-- `frontend/tsconfig.json`: `strict: true`, `noEmit: true`, `isolatedModules: true`, `moduleResolution: "bundler"`, `target: ES6`, `jsx: "react-jsx"`, path alias `@/* → ./*`
-- CI runs `pnpm exec tsc --noEmit` as a hard gate
-- Backend has no static type checker; Pydantic v2 validates at runtime
+**Banned by `AGENTS.md` §5 (never use to mask failures):**
+`ignoreBuildErrors`, `@ts-ignore`, `eslint-disable` (blanket), silent `except: pass`, fabricated test/benchmark/health telemetry.
+Known narrow exceptions that already exist and are acceptable in place:
+- `frontend/lib/hooks.ts:128` — `// eslint-disable-next-line react-hooks/exhaustive-deps`
+- `frontend/components/auth/ProfileCard.tsx:354,373` — `eslint-disable-next-line @next/next/no-img-element`
+- `tests/conftest.py` — `except Exception: pass` in teardown cleanup only.
+
+**TypeScript strictness:**
+- `frontend/tsconfig.json` sets `"strict": true`, `noEmit`, `target: ES6`, `moduleResolution: "bundler"`, `isolatedModules: true`.
+- `any` still appears ~44 times under `frontend/lib`, `frontend/components`, `frontend/app` — prefer concrete types from `frontend/types/api.ts` for anything touching the API.
 
 ## Import Organization
 
-**Python order:**
-1. Standard library — `asyncio`, `json`, `logging`, `uuid`, `datetime`, `pathlib`, `typing`
-2. Third-party — `httpx`, `sqlalchemy`, `pydantic`, `pytest`, `structlog`, `bcrypt`, `langgraph`
-3. First-party `app.*` — `from app.core.config import settings`, `from app.models import Signal`
+**Backend (Python):**
+1. stdlib (`asyncio`, `json`, `os`, `sys`, `datetime`, `pathlib`, `typing`)
+2. third-party (`fastapi`, `sqlalchemy`, `pydantic`, `httpx`, `redis`, `structlog`)
+3. first-party `app.*` — flat, alphabetically grouped, no relative imports
 
-Separated by blank lines. First-party imports are always absolute (`app.services.…`), never relative. `sys.path` bootstrapping in tests uses `base_dir = Path(__file__).resolve().parents[1]; sys.path.insert(0, str(base_dir / "backend"))` before `app.*` imports (mirrors `pytest.ini:pythonpath = backend .`).
+```python
+from fastapi import APIRouter, Depends, Query, HTTPException, status
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.db.session import get_db
+from app.models import Signal, Asset, Confluence
+from app.api.deps import get_current_user, get_optional_user
+from app.schemas import OverviewResponse, SignalListResponse
+from app.services.pii import PIIPHIScrubber
+```
 
-**TypeScript order:**
-1. `import type { ... } from '@/types/api'` — types first
-2. Relative module imports — `./errors`, `./mappers`
-3. Package imports as needed
+(`backend/app/api/v1/endpoints/signals.py`)
+
+**Frontend (TypeScript):**
+1. `'use client'` directive first, when the component uses state/effects
+2. React / `next/*`
+3. third-party (`framer-motion`, `lucide-react`, `recharts`)
+4. `import type { … } from '@/types/api'` — always `import type` for contract types
+5. `@/` aliased local imports, then relative imports (`../common/DataModeBadge`)
+
+**Tests (`tests/*.py`):**
+Every test file repeats the bootstrap before any `app.*` import — copy this verbatim when adding a test:
+
+```python
+import sys
+from pathlib import Path
+
+base_dir = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(base_dir / "backend"))
+
+from app.providers.gemini import GeminiProvider
+```
 
 **Path aliases:**
-- `@/*` maps to the `frontend/` root (`frontend/tsconfig.json`)
-- Always used for cross-directory imports — `@/components/ui/SpecularButton`, `@/context/AuthContext`, `@/types/api`
-- Relative imports (`./`, `../`) reserved for siblings in the same directory
-
-**Note:** `'use client'` is the first line of every interactive component (e.g. `frontend/components/metaradar.tsx`).
+- Frontend: `@/*` → `frontend/*` (`frontend/tsconfig.json`; also `@/components`, `@/lib/utils`, `@/types/api` per `frontend/components.json`).
+- Backend: no aliasing; `pytest.ini` sets `pythonpath = backend .`, and CI sets `PYTHONPATH=backend:.`.
 
 ## Error Handling
 
 **Patterns:**
-- **Typed domain exceptions** at layer boundaries:
-  - `ConnectorFetchError` (`backend/app/connectors/base.py`) — raised only after bounded retries are exhausted
-  - `GeminiUnavailableError` (`backend/app/providers/gemini.py`) — signals "fall through the chain"
-  - `OllamaUnavailableError` (`backend/app/providers/gemma.py`), aliased as `LocalLLMUnavailableError`
-  - `EmbeddingError` (`backend/app/services/embeddings.py`) — explicitly never returns a silent zero-vector
-- **Provider chain contract:** providers raise typed errors; `ProviderFactory.execute_task()` catches `Exception`, logs `logger.warning(...)`, and tries the next provider (`backend/app/providers/factory.py`)
-- **`PermissionError` is the privacy violation signal** — raised by `validate_privacy_gate()` failures and by the audit-immutability ORM events
-- **HTTP errors via `HTTPException`** with explicit codes: 401 unauth/expired session, 403 RBAC/CSRF/origin, 429 rate limit (`backend/app/api/deps.py`)
-- **Never-crash scheduler:** `_connector_worker_loop` catches `asyncio.CancelledError` (re-raises to break) and generic `Exception` (logs, increments `consecutive_failures`, backs off) so one bad source cannot kill the loop
-- **Startup guard:** `validate_production_settings()` raises `RuntimeError` for insecure production config — this is the one place failing hard is intentional
-- **`try/except Exception` with a logged warning** is common in DB-persistence paths (see CONCERNS.md for the risk this carries)
-- **Frontend:** `ApiError` class in `frontend/lib/errors.ts`; components render `frontend/components/common/ErrorState.tsx` on failure and `EmptyState.tsx` on no data
+- **HTTP boundary:** `raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="…")` — 49 occurrences across `backend/app/api/v1/endpoints/`. Always import `status` from `fastapi` rather than hardcoding numbers.
+- **Domain exceptions:** providers/services raise typed errors (`OllamaUnavailableError`, `GeminiUnavailableError`, `ConnectorFetchError`) that the caller maps to a fallback or a degraded response.
+- **Graceful degradation over raising:** `ProviderFactory.execute_task()` in `backend/app/providers/factory.py` catches per-provider failure and walks the fallback chain (Local Gemma → Gemini → Grok → BART degraded), logging `logger.warning(f"Gemma execution failed: {e}. Falling back...")`.
+- **Broad `except Exception:` is permitted (120 uses) when it degrades rather than swallows:** health checks return `status="degraded"` + a `*_warning` message (`backend/app/api/v1/endpoints/health.py`), and preloading failures log `logger.warning(..., exc_info=True)` then fall back to per-item lookups.
+- **Zero bare `except:`** in `backend/app/`.
+- **Never fabricate status:** `backend/app/api/v1/endpoints/health.py` documents "No fabricated telemetry"; `model_metadata` in every AI response must report the real `provider`, `mode`, `fallback_used`, `reasoning_available`, `actions_available`.
+
+**Frontend:**
+- All API failures funnel through `ApiError` + `formatError()` in `frontend/lib/errors.ts`, which maps status → user-facing title (`401/403 → Authentication Error`, `429 → Rate Limit Exceeded`, `≥500 → Server Error`, `0 → Network Disconnected`) and preserves `requestId`/`endpoint` for support.
+- Components render `frontend/components/common/ErrorState.tsx` (retry button, `role="alert"`, `aria-live="assertive"`) and `frontend/components/common/EmptyState.tsx`; never a bare `console.log` (0 occurrences in `frontend/lib|components|app`).
 
 ## Logging
 
-**Framework:**
-- Backend: `structlog` (JSON rendering configured once in `backend/app/core/logging.py:configure_structlog(json_logs=True)`)
-- Module loggers: `logger = structlog.get_logger("metaradar.main")` for the app, `logger = logging.getLogger(__name__)` in most modules, and `get_logger("gemini_provider")` from `app.core.logging` in newer providers
-- Frontend: `console` only; no logging library
+**Framework:** stdlib `logging` as the default, `structlog` for structured JSON.
 
-**Patterns:**
-- **Structured key-value over interpolation:** `logger.info("domain_config_loaded", disease_area=..., version=...)` — pass fields as kwargs, not f-strings, so JSON output stays queryable
-- **Event-name-first messages** in newer code: `"service_startup"`, `"service_shutdown"`, `"domain_config_load_failed"`
-- **`exc_info=True`** on genuine failures: `logger.error(..., exc_info=True)` in `backend/app/services/scheduler.py`
-- **Bracketed console-style tags in deploy/runtime paths:** `[METARADAR DEPLOY]`, `[PIPELINE]` (`backend/run.py`, `backend/app/workflows/runner.py`)
-- **Beyond-debug detail uses `logger.debug`** — e.g. `logger.debug("Startup auto-seed skipped/failed: %s", e)` in `backend/app/main.py`
-- **Never log secrets:** use `redact_text()` / `redact_mapping()` from `backend/app/core/redact.py` before persisting or emitting error detail (see `SourceConnector._fetch_with_retry`)
+- `logger = logging.getLogger(__name__)` — 41 uses, the default in endpoints/providers (e.g. `backend/app/api/v1/endpoints/health.py`, `backend/app/providers/factory.py`).
+- `from app.core.logging import get_logger` / `structlog.get_logger` — 10 uses where structured kwargs matter (e.g. `backend/app/api/v1/endpoints/auth.py`).
+- Configuration lives in `backend/app/core/logging.py`: `configure_structlog()` runs on import with processors `merge_contextvars → add_log_level → TimeStamper(iso, utc) → StackInfoRenderer → _scrub_secrets → JSONRenderer`, plus a root `SecretScrubFilter`.
+- **Mandatory:** log messages must pass `_scrub_secrets` — keys containing `SENSITIVE_KEYS` → `[REDACTED_SECRET]`, keys containing `email` → `[REDACTED_PII]`, string values run through `redact_text()` (`backend/app/core/redact.py`).
+- `print()` exists only in entry-point/seed scripts (`backend/app/db/seed.py`), never in request-path code.
 
 ## Comments
 
-**When to comment:**
-- Module docstrings are mandatory on backend modules and state the contract — e.g. `backend/app/providers/degraded.py`, `backend/app/services/embeddings.py`
-- Non-obvious *why* decisions carry a short rationale, often with a spec/decision ID in parentheses: `(D-22)`, `(D-26)`, `(REQ-P15-07)`, `(OWASP Login CSRF defense)`, `(IN-02, WR-03)`
-- Reducer semantics are documented inline — `backend/app/workflows/state.py:replace_list` explains at length why `operator.add` would duplicate signals
-- Inline "NOTE:" for deliberate omissions — `backend/app/providers/gemini.py` marks the `GENERATE_ACTIONS` exclusion
+**When to Comment:**
+- Non-obvious invariants get a block comment immediately above the constant or branch — this is the house style. Examples: `MAX_EVIDENCE_DISTANCE` in `backend/app/api/v1/endpoints/signals.py` ("Single source of truth — the query filter and the docstring contract must never drift apart again"), `_EPOCH` in `backend/app/api/v1/endpoints/health.py` (tz-aware vs naive comparison), the concurrency notes in `useLiveData` in `frontend/lib/hooks.ts`.
+- Why-not comments where a trap exists: `scripts/export_openapi.py` and `frontend/types/api.ts` both carry an "Honesty note" explaining that the TS contract is hand-maintained, not generated.
 
-**TSDoc/JSDoc:**
-- Not used. Frontend files rely on TypeScript types and descriptive names; comments appear as short `//` notes.
-- `frontend/types/api.ts` opens with a multi-line contract note explaining that the file is a hand-maintained template re-emitted by `scripts/export_openapi.py`.
+**Docstrings/TSDoc:**
+- Python: short one-line docstrings on public functions and all FastAPI route handlers (`"""Readiness check: requires DB. Redis check is non-blocking."""`).
+- TypeScript: `/** … */` above exported helpers (`getSourceAuthority` in `frontend/components/signals/SignalCard.tsx`) and `useLiveData`.
+- Requirements traceability is inlined where it exists: docstrings cite IDs like `(D-22, REQ-P8-06, REQ-P8-07)`, `(WR-02, WR-03, IN-02)` — keep doing this when you touch those paths.
 
 ## Function Design
 
-**Size:**
-- Service/domain functions are short and single-purpose (`backend/app/services/scoring.py`, `routing.py`)
-- Endpoint handlers run long where logic is inherently sequential — `backend/app/api/v1/endpoints/signals.py` at 1,826 lines and `.../intelligence.py` at 674 lines are the outliers
-- `PipelineRunner._persist_state_to_db()` is a single large method handling all persistence phases
+**Size:** No hard limit enforced, but the de-facto shape is a thin route handler + a serializer/helper. `backend/app/api/v1/endpoints/signals.py` is 1838 lines of routes plus `_serialize_signal()` helpers; `backend/app/api/v1/endpoints/health.py` (211 lines) is the model of a readable endpoint file — one function per route, ~20–40 lines each.
 
 **Parameters:**
-- Keyword arguments with defaults for optional behaviour — `async def run(self, batch_size: int = 50, pipeline_run_id: Optional[str] = None, ...)`
-- Optional params typed `Optional[T] = None`, never bare `= None` without a type
-- Settings-like objects are read from the module-level `settings`, not threaded through signatures
+- Backend routes: query/body models + `Depends(...)` — `async def get_health_ready(db: AsyncSession = Depends(get_db))`.
+- Provider methods take an explicit `classification: DataClassification` on every call (privacy gate input) — never omit it.
+- Frontend fetchers accept an optional `AbortSignal` as the last parameter and overload on it (`getSignals(filters?: SignalFilterParams | AbortSignal, signal?: AbortSignal)` in `frontend/lib/api.ts`).
 
-**Return Values:**
-- Pydantic models for I/O boundaries (`RawSignalPayload`, `ConnectorStatus`, `ProfileRunResult`)
-- Plain `Dict[str, Any]` for internal pipeline payloads
-- `List[Dict[str, Any]]` for graph state channels
-- Tuple returns for multi-value results, documented in the docstring — `PIIPHIScrubber.scrub()` returns `(redacted_text, is_scrubbed, match_counts)`
-- `run_profile()` returns a `ProfileRunResult` and never raises for expected upstream failure — status is data
+**Return values:**
+- Backend: Pydantic `response_model=` on every route; tuple returns only for scrubbers — `PIIPHIScrubber.scrub()` → `(text, has_pii, counts)`.
+- Frontend: `Promise<T>` typed against `frontend/types/api.ts`; raw payloads are converted through `mapSignal()` in `frontend/lib/mappers.ts` before reaching components.
 
 ## Module Design
 
 **Exports:**
-- Backend: no `__all__` except in registries — `backend/app/connectors/__init__.py` defines `__all__` alongside `ALL_CONNECTORS`
-- Python modules export plain top-level functions and classes; simple "pure function" modules like `backend/app/services/scoring.py` expose a module-level singleton (`priority_scorer`) alongside the class
-- Frontend: barrel files are **not** used. Components are imported by full path — `@/components/signals/SignalCard`
+- Backend: `backend/app/schemas/__init__.py` and `backend/app/models/__init__.py` are the public surface — endpoints import `from app.schemas import HealthResponse` and `from app.models import Signal`, never deep from `app.schemas.intelligence` (except within `__init__.py` itself).
+- Frontend: `frontend/types/api.ts` is the single contract source; `frontend/lib/api.ts` re-exports `ApiError` and `mapSignal`.
 
-**Singletons:**
-- Module-level instance created and exported at import time: `settings = Settings()`, `provider_factory = ProviderFactory()`, `embedding_service = EmbeddingService()` (backend), `app = FastAPI(...)`
-- Class-level singletons where construction is expensive: `SourceScheduler.get_instance()` (`backend/app/services/scheduler.py`)
+**Barrel files:**
+- `backend/app/schemas/__init__.py` — re-exports all Pydantic schemas.
+- `backend/app/models/__init__.py` — re-exports all ORM models.
+- `frontend/components/metaradar.tsx` — the frontend UI barrel (`import { Card, Badge } from '@/components/metaradar'`); it is also excluded from the banned-class scan, so it is the one file allowed to carry raw styling.
+- `frontend/app/[section]/page.tsx` — dynamic section router mapping path segments to `XxxWorkspace` components.
 
-**Barrel Files:**
-- Not used anywhere in the frontend.
-- Backend package `__init__.py` files exist but re-export sparingly — `backend/app/connectors/__init__.py` (registry) and `backend/app/workflows/nodes/__init__.py` (node callables) are the meaningful ones.
-
-**Registry pattern:**
-- Connectors: `ALL_CONNECTORS` list in `backend/app/connectors/__init__.py`
-- Red-team rules: `REDTEAM_RULES` dict in `backend/app/services/redteam.py`
-- Routers: explicit `app.include_router(...)` calls in `backend/app/main.py`
-- Domain rules/tables: data-driven via `config/haemophilia.yaml` — **prefer extending the YAML over adding Python branches**
+**Contract sync (critical convention):**
+`frontend/types/api.ts` is **not** generated. The canonical template lives as a string literal inside `scripts/export_openapi.py`. To change the contract:
+1. Edit the template inside `scripts/export_openapi.py` **and** the matching Pydantic schema in `backend/app/schemas/`.
+2. Run `python scripts/export_openapi.py` → rewrites `frontend/types/api.ts` and dumps `contracts/openapi.json`.
+3. Commit both together. CI runs `git diff --exit-code frontend/types/api.ts` and fails on a direct edit.
 
 ---
 
-*Convention analysis: 2026-10-02*
+*Convention analysis: 2026-12-03*

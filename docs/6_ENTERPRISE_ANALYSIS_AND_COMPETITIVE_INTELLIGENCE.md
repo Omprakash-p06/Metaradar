@@ -1,8 +1,8 @@
-# Enterprise Biopharma: Company Analysis, Hackathon Intelligence & Strategic Implications for MetaRadar
+# Enterprise Biopharma: Company Analysis, Competitive Intelligence & Strategic Implications for MetaRadar
 
 ---
 
-> **v2.0 (Aug 12, 2026 kickoff):** Added haemophilia-specific context (concizumab/Alhemo, mim8 Phase 3, gene-therapy disruption), the **Stakeholder Calibration / "Stakeholder Learning Plan"** judging angle, and haemophilia-themed presentation lines. The metabolic-disease examples remain below as historical context on Enterprise Biopharma, but MetaRadar's target domain for this hackathon is **Haemophilia within Rare Disease**.
+> **v2.0 (Aug 12, 2026 kickoff):** Added haemophilia-specific context (concizumab/Alhemo, mim8 Phase 3, gene-therapy disruption), the **Stakeholder Calibration / "Stakeholder Learning Plan"** judging angle, and haemophilia-themed presentation lines. The metabolic-disease examples remain below as historical context on Enterprise Biopharma, but MetaRadar's target domain for this initiative is **Haemophilia within Rare Disease**.
 
 > **v2.1 (Aug 12, 2026):** Extended the pitch to the **Five Advanced Analyses** (Confluence Detection, Signal Lifecycle Tracking, Red-Team Contradiction Analysis, Missing-Signal Detection, Stakeholder Learning Loop) — the "learning system" differentiator now includes lifecycle timelines, contradiction flags, and missing-signal early-warning. Judge Q&A expanded accordingly.
 
@@ -44,7 +44,7 @@ Understanding Enterprise's current challenges makes MetaRadar's value propositio
 
 **Challenge 1: Semaglutide Patent Expiry**
 
-The semaglutide patent expired in India on **March 20, 2026**—literally a month before this hackathon. Indian generics from Sun Pharma, Torrent, Dr. Reddy's, and Zydus flooded the market immediately. Some generics are priced as low as ₹1,290/month vs Wegovy's premium price. Despite this, Enterprise's India market share held at 25% while Eli Lilly dropped from 61% → 56%. But the threat is real and accelerating.
+The semaglutide patent expired in India on **March 20, 2026**—literally a month before this initiative. Indian generics from Sun Pharma, Torrent, Dr. Reddy's, and Zydus flooded the market immediately. Some generics are priced as low as ₹1,290/month vs Wegovy's premium price. Despite this, Enterprise's India market share held at 25% while Eli Lilly dropped from 61% → 56%. But the threat is real and accelerating.
 
 **Why this matters for MetaRadar:**
 > MetaRadar would have detected the patent expiry timeline, tracked Indian generic company filings, monitored pricing signals on pharma forums, and given Enterprise's Commercial and Market Access teams a 6-month head start on competitive response. This is a *real, current business pain*—not hypothetical.
@@ -63,7 +63,7 @@ Enterprise Biopharma GBS Bangalore is directly targeting **two-thirds reduction 
 They are hiring specifically for **AI-led operations**, not general headcount. The GBS center had ~4,500 employees across 17 global functions. They partner with BITS Pilani, IIIT-Bangalore, and MAHE for research collaboration and **long-term talent pipelines**.
 
 **Why this matters for MetaRadar:**
-> The hackathon explicitly says it's a "talent identification avenue." You're being evaluated as a potential hire for these AI-led roles. Your project needs to show you can build production-grade AI tools, not demos.
+> The evaluation explicitly says it's a "talent identification avenue." You're being evaluated as a potential hire for these AI-led roles. Your project needs to show you can build production-grade AI tools, not demos.
 
 **Challenge 4: Intelligence Needed Across 25 Functions**
 
@@ -98,7 +98,7 @@ The haemophilia treatment landscape is in its most significant transition in dec
 - IIIT-Bangalore
 - MAHE Manipal
 
-**You are MSRIT** — not on their current partner list. Winning this hackathon is a direct path to getting on that list.
+**You are MSRIT** — not on their current partner list. Winning this initiative is a direct path to getting on that list.
 
 **Their Collaboration Philosophy:**
 > "We believe in building strong collaborations with digital start-ups in order to stay up to date with industry changes. Our collaboration models take a lean approach that helps us test and learn at an accelerated pace."
@@ -109,15 +109,15 @@ This means they value **working prototypes** over polished slide decks. They wan
 
 ## **PART 2: WHAT ENTERPRISE LEADERSHIP EXPECTS FROM DECISION PLATFORMS**
 
-### 2.1 The Real Agenda Behind the Hackathon
+### 2.1 The Real Agenda Behind the Evaluation
 
-Reading between the lines of the invitation document and company context, Enterprise Biopharma is running this hackathon for three interlocked reasons:
+Reading between the lines of the invitation document and company context, Enterprise Biopharma is running this initiative for three interlocked reasons:
 
 **Reason 1: Talent Pipeline (Most Important)**
 
 The invitation email explicitly states: *"The event is a key talent identification avenue for us, and we will maintain a pool of high-potential students for future talent engagement opportunities."*
 
-They are not running this hackathon for charity. They are building a recruiting funnel of pre-evaluated students. Winning = entering their talent pool for potential internships, student assistant roles, and full-time positions. Enterprise Biopharma is hiring specifically for AI roles in Bangalore. Your CS + Pharmacy team composition is exactly what they need.
+They are not running this initiative for charity. They are building a recruiting funnel of pre-evaluated students. Winning = entering their talent pool for potential internships, student assistant roles, and full-time positions. Enterprise Biopharma is hiring specifically for AI roles in Bangalore. Your CS + Pharmacy team composition is exactly what they need.
 
 **Reason 2: Proof-of-Concept for Internal Problems**
 
@@ -131,7 +131,7 @@ Internal teams are too close to the problem. Students bring fresh architectural 
 
 ### 2.2 What They Explicitly Value (From Documents)
 
-From the hackathon rules email, the judging criteria and weights are:
+From the evaluation build rules email, the judging criteria and weights are:
 
 | Criterion | Weight | What It Actually Means |
 |---|---|---|
@@ -163,7 +163,7 @@ From the hackathon rules email, the judging criteria and weights are:
 
 ### 3.1 The Judging Panel
 
-From Enterprise's "Innovation in Action" case competition pattern (their global hackathon model):
+From Enterprise's "Innovation in Action" case competition pattern (their global evaluation model):
 - Senior managers from relevant business functions (in your case: Medical Affairs, Commercial, IT/Digital Innovation)
 - Domain specialists (likely from the GBS teams that submitted the problem statements)
 - Possibly one external academic or industry expert
@@ -264,7 +264,7 @@ Given the kickoff focus on the Stakeholder Calibration Loop, judges are likely t
 | Question | MetaRadar's Answer |
 |---|---|
 | How does the system get smarter after the demo? | Stakeholder feedback (⭐ 1-5 per signal, per role) recalibrates `scoring_weights`; routing confidence improves on next cycle |
-| Who calibrates it? | Simulated personas for the hackathon (Medical Affairs Lead, Regulatory Specialist, Safety/PV Officer, Market Access Manager, Medical Communications Lead, Leadership/GBS Executive; extended: Commercial, R&D) + real users in production |
+| Who calibrates it? | Simulated personas for the evaluation build (Medical Affairs Lead, Regulatory Specialist, Safety/PV Officer, Market Access Manager, Medical Communications Lead, Leadership/GBS Executive; extended: Commercial, R&D) + real users in production |
 | Is it auditable? | Every recalibration written to `calibration_history` + WORM `audit_log` |
 | What improves measurably? | Q3 role-routing accuracy (per-role avg rating), confidence uplift pre- vs post-calibration, weight drift per signal type |
 
@@ -272,7 +272,7 @@ Demo the loop live: submit a wrong routing rating → hit `POST /api/v1/calibrat
 
 ---
 
-## **PART 4: PREVIOUS HACKATHON PROJECT ANALYSIS**
+## **PART 4: PRIOR BENCHMARK PROJECT ANALYSIS**
 
 ### 4.1 Enterprise Decision Intelligence Initiative 2025 — The Winning Project (Found on GitHub)
 
@@ -462,7 +462,7 @@ These are statements directly tied to their current business reality that will s
     - *Non-Technical:* Summarizing five articles gives you five separate summaries; MetaRadar combines them, checks if they contradict, tracks where the drug is on its timeline, and tells each function what to do.
     - *Technical:* Document summarization operates on individual isolated texts. MetaRadar performs multi-document entity normalization against a Haemophilia ontology, tracks temporal state, runs pairwise NLI contradiction checks, and applies role-routing matrices calibrated by stakeholder feedback.
 
-16. **Why is this feasible within a one-month hackathon?**
+16. **Why is this feasible within a one-month sprint?**
     - *Non-Technical:* We use lightweight, free, local open-source AI components with pre-curated fallback data so we don't waste time on complex cloud setups.
     - *Technical:* Relies on local models in Docker Compose — Gemma 3 4B Instruct (Q4/int4) on the local GPU (RTX 3050, 4 GB VRAM; never-crash provider fallback, Master Plan §14.1), spaCy `en_core_sci_md`, BART MNLI, and MiniLM embeddings on CPU. Using PostgreSQL + pgvector and standard Python frameworks (FastAPI + LangGraph) eliminates cloud API dependencies, key management overhead, and deployment friction.
 

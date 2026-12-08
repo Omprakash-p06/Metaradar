@@ -331,7 +331,7 @@ Every answer follows a strict 2-part structure:
 
 ### Q12: How does the architecture scale?
 * **Non-Technical Answer:** Because our components are lightweight and decoupled, we can process thousands of signals simultaneously across scheduled background jobs.
-* **Technical Implementation:** The architecture separates API serving (FastAPI ASGI under Uvicorn) from async intelligence processing (single in-process APScheduler; heavy LangGraph runs are offloaded from the event loop via asyncio/thread-pool execution, with Redis for caching — Celery is deliberately not used in the hackathon architecture, Master Plan §14.9). Read queries hit indexed PostgreSQL/pgvector views or Redis cache. Adding ingestion volume requires scaling the background job execution, not modifying backend API code.
+* **Technical Implementation:** The architecture separates API serving (FastAPI ASGI under Uvicorn) from async intelligence processing (single in-process APScheduler; heavy LangGraph runs are offloaded from the event loop via asyncio/thread-pool execution, with Redis for caching — Celery is deliberately not used in the MVP architecture, Master Plan §14.9). Read queries hit indexed PostgreSQL/pgvector views or Redis cache. Adding ingestion volume requires scaling the background job execution, not modifying backend API code.
 
 ---
 
@@ -353,7 +353,7 @@ Every answer follows a strict 2-part structure:
 
 ---
 
-### Q16: Why is this feasible within a one-month hackathon?
+### Q16: Why is this feasible within a one-month sprint?
 * **Non-Technical Answer:** We use lightweight, free, local open-source AI components with pre-curated fallback data so we don't waste time on complex cloud setups.
 * **Technical Implementation:** MetaRadar defaults to local models running inside Docker Compose — Gemma 3 4B Instruct (Q4/int4) on the **local GPU (NVIDIA RTX 3050, 4 GB VRAM)**, with spaCy `en_core_sci_md`, BART MNLI, and MiniLM embeddings on CPU — so the demo works with zero API keys. If Gemma cannot initialize (e.g., VRAM pressure), the provider chain falls back to Grok (if enabled) → BART degraded factual → source-linked summary with a human-review flag; the demo never crashes (Master Plan §14.1). By selecting PostgreSQL + pgvector over external vector databases and using standard Python frameworks (FastAPI + LangGraph), we eliminate mandatory cloud dependencies, key management overhead, and deployment friction — an optional hosted reasoning provider (xAI Grok) is available behind a strict external-LLM privacy gate when higher-quality reasoning is desired, with BART as the safe degraded factual fallback.
 

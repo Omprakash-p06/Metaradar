@@ -8,7 +8,7 @@
 > **v2.3 Change Note (architecture hardening, Master Plan v5.1 §14):** Gemma deployment target corrected to **local GPU — NVIDIA RTX 3050, 4 GB VRAM (Q4/int4)** with new env vars `LLM_DEVICE`, `LLM_DTYPE`, `MAX_CONTEXT_TOKENS`, `MAX_OUTPUT_TOKENS`; VRAM is not assumed to guarantee inference (never-crash provider fallback chain). New hardened contracts: FR-2.1.3 (deterministic dedup), FR-2.1.3A (source independence), FR-2.1.5 (canonical entity model), §2.9 FR-2.9.1–2.9.5 (scoring versioning, calibration versioning, health & observability, single scheduler, migrations & cache integrity). Health surface extended to `/health/ready|models|connectors`; schema extended with entity-layer tables (sources/companies/assets/trials/developments/events/evidence), versioned scoring, and baseline-vs-calibrated fields. Ten nodes, five mechanisms, six functions, provider abstraction, and the 10-node architecture are unchanged.
 > **v2.1 Change Note:** Integrated B.Pharm domain research (v4.0 master-plan rules): canonical haemophilia classification fields (FR-2.2.5A), nullable clinical-evidence fields (FR-2.2.5B), evidence maturity (FR-2.2.5C), access as a separate intelligence event with 8 access subtypes (FR-2.2.2), Red-Team evidence-check suite A–S (FR-2.3B.2A), and acceptance criteria AC-18..22. Architecture and six primary functions unchanged.
 **Organization:** MS Ramaiah Institute of Technology (MSRIT)  
-**Hackathon:** Enterprise Decision Intelligence Summit 2026  
+**Evaluation:** MetaRadar Research & Evaluation Build  
 **Problem Statement:** #3 - From Inbox Noise to Strategic Signal | Pilot Area: Haemophilia within Rare Disease
 
 > [!IMPORTANT]
@@ -64,11 +64,11 @@ Unlike conventional AI systems that merely summarize documents, MetaRadar builds
 - **ASH:** American Society of Hematology (annual December congress)
 
 ### 1.4 References
-- Enterprise Decision Intelligence Summit 2026 Problem Statement #3 & Pilot Guidelines (Haemophilia within Rare Disease)
+- MetaRadar Research & Evaluation Build Problem Statement #3 & Pilot Guidelines (Haemophilia within Rare Disease)
 - Confidentiality Agreement between MS Ramaiah and Enterprise Biopharma
 - Kickoff email scope update (August 12, 2026) — therapy area pivot to haemophilia, Four-Question Framework, Stakeholder Calibration Loop
 - Refined Architecture & GitHub Landscape Analysis (doc 5)
-- Enterprise Biopharma Company Analysis & Hackathon Intelligence (doc 6)
+- Enterprise Biopharma Company Analysis & Competitive Intelligence (doc 6)
 
 ---
 
@@ -163,7 +163,7 @@ HAEMOPHILIA_QUERY_TERMS = {
 
 **FR-2.2.3: Text Summarization (Batch, Model-Agnostic)**
 - System SHALL generate 1-line (< 50 character) summary of each signal using a fast local batch summarizer selected via `SUMMARIZER_MODEL` (`SUMMARIZER_TASK` = `summarization`)
-- Default (hackathon/CPU): `facebook/bart-large-cnn` (seq2seq — CPU-friendly, meets the < 60s/100-signal target)
+- Default (evaluation/CPU): `facebook/bart-large-cnn` (seq2seq — CPU-friendly, meets the < 60s/100-signal target)
 - Summarization SHALL use a **locally-hosted, configurable model** — no external API calls; the system MUST NOT hard-code any specific model name
 - Summary SHALL preserve key entities and metrics
 - Every AI-generated summary SHALL carry a disclaimer: *"Auto-generated — verify clinically before use"*
@@ -191,7 +191,7 @@ HAEMOPHILIA_QUERY_TERMS = {
 - Before any external (Grok) API call, the system SHALL run the privacy gate: PUBLIC/SYNTHETIC check → PII/PHI check → CONFIDENTIALITY check → allowed? YES → call Grok; NO → **BLOCK**
 - The system SHALL NEVER send: confidential Enterprise strategy · internal forecasts · launch plans · patient-level information · PII/PHI · non-public information · confidential documents
 - If blocked: use local Gemma if available → otherwise BART degraded mode → otherwise source-only display
-- xAI API data handling does NOT override the hackathon's stricter public/synthetic-only rule (xAI does not use API inputs/outputs for training without explicit permission, but requests/responses are normally retained ~30 days for abuse auditing unless applicable stricter retention arrangements are used — https://docs.x.ai/developers/faq/security)
+- xAI API data handling does NOT override the system's strict public/synthetic-only rule (xAI does not use API inputs/outputs for training without explicit permission, but requests/responses are normally retained ~30 days for abuse auditing unless applicable stricter retention arrangements are used — https://docs.x.ai/developers/faq/security)
 
 **FR-2.2.3E: Grok Structured Output & Validation**
 - Grok calls SHALL use JSON-Schema structured outputs (`response_format` with `json_schema`) — "please return JSON" alone is insufficient (https://docs.x.ai/developers/model-capabilities/text/structured-outputs)
@@ -594,7 +594,7 @@ Score: 0.81 · [View evidence A] [View evidence B] · Requires human review
   - FEEDBACK: "Monitor this competitor trial specifically for upcoming congress disclosures"
   - AFTER: Priority = High · Primary = Medical Affairs · Secondary = Medical Communications · Action = Monitor + prepare internal review · **Watch = upcoming congress disclosures**
 
-**FR-2.8.4: Simulated Stakeholder Personas (Hackathon Demo)**
+**FR-2.8.4: Simulated Stakeholder Personas (Evaluation Demo)**
 - System SHALL seed simulated persona feedback during the demo so calibration is demonstrable
 - Personas (primary): Medical Affairs Lead (haemophilia), Regulatory Affairs Specialist, Safety / Pharmacovigilance Officer, Market Access Manager, Medical Communications Lead, Leadership / GBS Executive
 - Personas (extended): Commercial Strategist, R&D Scientist (optional routing)
@@ -618,7 +618,7 @@ Score: 0.81 · [View evidence A] [View evidence B] · Requires human review
 - Structured logging SHALL carry `run_id` (per pipeline run) · `signal_id` · `model_request_id`, logging node, duration, provider, fallback, error, source — and SHALL NEVER log confidential or patient data
 
 **FR-2.9.4: Single Scheduler**
-- System SHALL use exactly ONE scheduling system: in-process **APScheduler** inside FastAPI (2-hour fetch · nightly digest · on-demand recalibration). **Celery SHALL NOT be used** for the hackathon architecture (rationale: Master Plan §14.9); heavy LangGraph runs are offloaded via `asyncio`/thread-pool execution
+- System SHALL use exactly ONE scheduling system: in-process **APScheduler** inside FastAPI (2-hour fetch · nightly digest · on-demand recalibration). **Celery SHALL NOT be used** for the MVP architecture (rationale: Master Plan §14.9); heavy LangGraph runs are offloaded via `asyncio`/thread-pool execution
 
 **FR-2.9.5: Migrations & Cache Integrity**
 - All schema evolution SHALL use Alembic migrations; `drop_all()`/`create_all()` are never the normal development path

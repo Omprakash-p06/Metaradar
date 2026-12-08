@@ -1,12 +1,16 @@
+---
+last_mapped_commit: 6ae5eed54790f275b48bebadf43b28acbb305bb6
+last_mapped_at: 2026-12-03
+---
 # Testing Patterns
 
-**Analysis Date:** 2026-10-02
+**Analysis Date:** 2026-12-03
 
 ## Test Framework
 
 **Runner:**
-- `pytest>=8.0.0` with `pytest-asyncio>=0.23.0`, `pytest-cov>=4.1.0`, `pytest-httpx>=0.30.0` (`backend/requirements.txt`)
-- Config: `pytest.ini` at repo root
+- pytest (>=8.0.0) + pytest-asyncio (>=0.23.0), configured in `pytest.ini` at the repo root.
+- Config file: `pytest.ini`
   ```ini
   [pytest]
   asyncio_mode = auto
@@ -18,265 +22,241 @@
   markers =
       live: mark test as requiring live external services
   ```
+- `asyncio_mode = auto` means **async test functions need no decorator** — but the existing suite decorates them with `@pytest.mark.asyncio` anyway (`tests/test_gemini_provider.py`, `tests/test_api_endpoints.py`). Either form works; match the file you are editing.
 
-**Assertion Library:**
-- Plain `assert` statements only. No `unittest.TestCase`, no `pytest.assume`, no custom assertion helpers.
+**Assertion library:** plain `assert` (pytest native). No `unittest.TestCase`, no `expect()`.
 
-**Run Commands:**
+**Supporting test deps** (`backend/requirements.txt`): `pytest-cov>=4.1.0`, `pytest-httpx>=0.30.0` (installed but the suite uses `httpx.MockTransport` directly instead).
+
+**Run commands:**
+
 ```bash
-pytest -v                                   # full suite (as CI runs it)
-pytest -v -m "not live"                     # exclude tests needing external services
-pytest tests/test_gemini_provider.py -v     # single module (per-phase DoD gate)
-pytest --cov=app --cov-report=term-missing  # coverage
+pip install -r backend/requirements.txt   # one-time; pytest_asyncio is not preinstalled
+
+pytest -v                                  # full suite (CI form, needs Postgres + Redis)
+pytest tests/test_foundation.py            # fast foundation gate (no DB)
+pytest tests/test_privacy_boundary.py -q   # single file
+pytest -m "not live"                       # skip live-service tests (default in practice)
+pytest tests/ --cov=backend/app            # coverage (plugin installed, no threshold configured)
+python tests/test_foundation.py            # standalone runner via __main__ (legacy CI form)
+python scripts/test_e2e_vertical_slice.py  # E2E harness, requires a running server
 ```
 
-**Frontend has no unit-test runner.** There is no Jest, Vitest, Playwright, or Cypress. The frontend "suite" is the CI gate chain:
-```bash
-cd frontend
-pnpm exec tsc --noEmit            # type gate
-pnpm run check:banned-classes     # style gate (scripts/check-banned-classes.mjs)
-pnpm lint                         # eslint
-pnpm build                        # Next.js 16 production build
-```
-
-**Script-based E2E harnesses (not pytest):**
-```bash
-python scripts/test_e2e_vertical_slice.py    # 6-function decision-intelligence E2E
-python scripts/test_demo_scenarios_e2e.py    # demo journey scenarios
-python scripts/test_live_ingestion_e2e.py    # real connector ingestion (network)
-python scripts/generate_parity_matrix.py     # feature parity matrix
-python scripts/export_openapi.py             # API contract export
-```
+> Note: the environment this analysis ran in had no `pytest_asyncio` installed and no `python` (only `python3`) — install `backend/requirements.txt` first or collection fails at `tests/conftest.py`.
 
 ## Test File Organization
 
-**Location:**
-- Separate top-level `tests/` directory (not co-located with source)
-- `backend/tests/` contains **only** `__pycache__` — it is a vestigial directory with no test modules
-- 36 `test_*.py` modules plus `tests/conftest.py`
+**Location:** flat, single directory `tests/` at the repo root (38 files, ~221 test functions, ~6,940 lines). No `unit/`/`integration/` split, no co-located frontend tests.
 
-**Naming:**
-- One module per concern: `test_privacy_boundary.py`, `test_contract_drift.py`, `test_redis_optional.py`, `test_gemini_provider.py`
-- Domain-scoped rather than source-file-scoped — most modules exercise a behaviour across several modules
+**Naming:** `tests/test_<topic>.py` — topic is the feature area, not the source file:
+`test_auth.py`, `test_rbac.py`, `test_ingestion.py`, `test_intelligence_nodes.py`, `test_gemini_provider.py`, `test_provenance.py`, `test_contract_drift.py`, `test_parity_matrix.py`.
 
 **Structure:**
-```text
+
+```
 tests/
-├── conftest.py                          # global autouse cleanup fixture
-├── test_foundation.py                   # (5)  core app wiring
-├── test_config.py / test_config_errors.py       # (3/7) settings + connector config errors
-├── test_api_endpoints.py                # (5)  root/health/business endpoints
-├── test_signals_endpoints.py            # (3)  signal API surface
-├── test_auth.py / test_login_credentials.py     # (8/4) auth + per-role creds
-├── test_rbac.py                         # (3)  role enforcement
-├── test_security.py                     # (16) CSRF, origin, rate limits, sessions
-├── test_privacy_boundary.py             # (3)  PII scrubber + provider privacy gate
-├── test_provider_matrix.py              # (6)  provider capability matrix
-├── test_gemini_provider.py              # (13) Gemini client, retries, gate, JSON parsing
-├── test_gemma_stream.py                 # (4)  local streaming
-├── test_providers_live.py               # (1)  marked `live`
-├── test_ingestion.py                    # (15) connectors + ingestion service
-├── test_connector_health.py             # (7)  health telemetry + status enums
-├── test_intelligence_nodes.py           # (17) LangGraph nodes
-├── test_confluence_semantics.py         # (2)  confluence logic
-├── test_redteam_behavior.py             # (3)  contradiction rules
-├── test_retrieval.py                    # (12) vector search
-├── test_provenance.py                   # (14) provenance resolution
-├── test_signal_routing_workflow.py      # (3)  routing + escalation
-├── test_signal_decision_refinement.py   # (8)  decision object refinement
-├── test_review_state_machine.py         # (5)  review FSM
-├── test_approval_workflow.py            # (4)  approval request lifecycle
-├── test_calibration_service.py          # (7)  HITL calibration
-├── test_e2e_calibration_scenario.py     # (1)  calibration E2E
-├── test_observability.py                # (3)  activity/health endpoints
-├── test_operational_workspaces.py       # (3)  workspace data endpoints
-├── test_truthfulness_and_invariants.py  # (7)  no-fabrication invariants
-├── test_codebase_concerns.py            # (9)  prior CONCERNS.md regressions
-├── test_failure_injection.py            # (2)  degraded-path behaviour
-├── test_redis_optional.py               # (6)  boots without Redis
-├── test_launchers.py                    # (6)  setup.py / start.py
-├── test_parity_matrix.py                # (3)  feature parity
-└── test_contract_drift.py               # (1)  OpenAPI ↔ TS contract sync
+├── conftest.py                 # global autouse fixtures (DB cleanup, rate-bucket reset)
+├── test_foundation.py          # fast capability gate, also runnable as __main__
+├── test_<feature>.py           # behavior tests per feature area
+├── test_contract_drift.py      # FastAPI OpenAPI ↔ frontend/types/api.ts
+├── test_parity_matrix.py       # docs/manifests/feature_parity_manifest.json ↔ contracts/openapi.json
+├── test_codebase_concerns.py   # repo-wide invariants (PII, classification, config)
+└── test_providers_live.py      # opt-in live API tests (@pytest.mark.live + skipif)
 ```
 
-**Total: 219 test functions across 36 modules.**
-
-## Test Structure
-
-**Suite Organization:**
-
-Tests are flat module-level functions — **no test classes** anywhere, despite `pytest.ini:python_classes = Test*`. Async tests are plain `async def` decorated with `@pytest.mark.asyncio` (150 usages):
+**Every test file starts with the same bootstrap** (copy verbatim):
 
 ```python
-import pytest
-
-@pytest.mark.asyncio
-async def test_gemini_capabilities_exclude_actions():
-    provider = GeminiProvider(api_key="mock-gemini-key")
-    assert provider.supports(ProviderCapability.SUMMARIZE) is True
-    # Crucial security guarantee: semantic interpretation only, never action execution
-    assert provider.supports(ProviderCapability.GENERATE_ACTIONS) is False
-```
-
-Synchronous tests need no decorator:
-
-```python
-def test_pii_scrubber_patterns():
-    s1, p1, _ = PIIPHIScrubber.scrub("Contact doc@hospital.org for details")
-    assert p1 is True
-    assert "[EMAIL_REDACTED]" in s1
-```
-
-**The universal test-file preamble** — every module starts by bootstrapping `sys.path` before any `app.*` import:
-
-```python
-import pytest
 import sys
 from pathlib import Path
 
 base_dir = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(base_dir / "backend"))
 
-from app.providers.gemini import GeminiProvider, GeminiUnavailableError
-from app.core.config import settings
+from app.providers.gemini import GeminiProvider
 ```
 
-This mirrors `pytest.ini:pythonpath = backend .` but is repeated defensively so modules also run standalone.
+**Shared fixtures** (`tests/conftest.py`):
+- `cleanup_db_connections` — **autouse + async**: clears `_auth_rate_buckets`, then deletes seeded test signals by title/fingerprint pattern, then `await engine.dispose()`. Wrapped in `try/except Exception: pass` so tests still run when no database is reachable.
+- No fixtures for app/client/mocks are defined globally — each test file builds its own.
+
+## Test Structure
+
+**Suite organization — flat functions, numbered docstrings in the foundation gate:**
+
+```python
+
+# tests/test_foundation.py
+
+def test_domain_config_loader():
+    """1. Testing DomainConfig loader."""
+    config = get_domain_config()
+    assert config.domain_config_version == "1.0.0"
+    assert len(config.assets) >= 7
+
+@pytest.mark.asyncio
+async def test_provider_execution_and_degraded_bart_fallback():
+    """5. Testing Provider Execution & Capability Matrix."""
+    ...
+    assert deg_result["mode"] == "degraded_factual"
+    assert deg_result["model_metadata"]["reasoning_available"] is False
+```
 
 **Patterns:**
-- **Setup:** the global autouse fixture in `tests/conftest.py` clears `_auth_rate_buckets` before each test
-- **Teardown:** the same fixture deletes rows whose titles match a hardcoded list of test-fixture patterns (`'%Test Signal%'`, `'FSM Lifecycle%'`, `'Deterministic E2E Acceptance%'`, `Signal.fingerprint.ilike('approval-fp-%')`, …) then calls `await engine.dispose()`
-- **Assertion pattern:** granular, one behaviour per assert, with domain-language assertion messages where the invariant is security-critical
-- **Docstring-free tests** — the test name carries the intent (`test_privacy_gate_external_bypass_prevention`)
+- **Setup:** inline at the top of each test — no `setUp`/`setup_module`. Objects are constructed directly (`GeminiProvider(api_key="test-valid-key", max_retries=1)`).
+- **Teardown:** FastAPI dependency overrides are restored in a `try/finally`, never left dangling:
+  ```python
+  app.dependency_overrides[get_db] = override_get_db
+  app.dependency_overrides[get_current_user] = override_current_user
+  try:
+      async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+          res = await ac.get("/api/v1/signals?limit=10&offset=0")
+          assert res.status_code == 200
+  finally:
+      app.dependency_overrides.pop(get_db, None)
+      app.dependency_overrides.pop(get_current_user, None)
+  ```
+  (`tests/test_signals_endpoints.py`)
+- **Assertion style:** direct `assert` on response JSON keys/values; invariant assertions spelled out with a comment naming the guarantee (`# Crucial security guarantee: semantic interpretation only, never action execution` in `tests/test_gemini_provider.py`).
+- **Negative / resilience cases are first-class:** `None` and empty input (`PIIPHIScrubber.scrub(None)`), false-positive guards (`"Chart review"` must *not* flag), malformed provider payloads, timeouts — see `tests/test_codebase_concerns.py`, `tests/test_privacy_boundary.py`.
 
 ## Mocking
 
-**Framework:** `unittest.mock` (`AsyncMock`, `MagicMock`) for DB/object boundaries, and **`pytest-httpx` / `httpx.MockTransport`** for HTTP.
+**Framework:** `unittest.mock` (`AsyncMock`, `MagicMock`) for SQLAlchemy/FastAPI, and `httpx.MockTransport` for outbound HTTP. 18 test files use mocks; 6 files override FastAPI dependencies.
 
-**Patterns:**
-
-HTTP provider mocking — swap the client's transport (no network, no `responses` library):
+**Pattern 1 — outbound HTTP (providers, retrieval):** build a handler, inject the client on the private `_client` attribute.
 
 ```python
+
+# tests/test_gemini_provider.py
+
 from httpx import AsyncClient, MockTransport, Response
 
 def gemini_handler(request):
-    assert "key=test-valid-key" in str(request.url)
+    assert "key=test-valid-key" in str(request.url)   # assert inside the handler
     body = json.loads(request.content)
     assert "contents" in body
-    return Response(200, json={"candidates": [{"content": {"parts": [
-        {"text": json.dumps({"what_changed": "...", "why_it_matters": "..."})}
-    ]}}]})
+    return Response(200, json={"candidates": [{"content": {"parts": [{"text": json.dumps({...})]},
+                                                        "finishReason": "STOP"}]})]
 
 provider = GeminiProvider(api_key="test-valid-key", max_retries=1)
 provider._client = AsyncClient(transport=MockTransport(gemini_handler))
 ```
 
-API testing without a live server — ASGI transport against the real app:
+Used in `tests/test_gemini_provider.py`, `tests/test_provider_matrix.py`, `tests/test_retrieval.py`, `tests/test_foundation.py`. Same shape for the Ollama client (`provider_factory.gemma._client = AsyncClient(transport=MockTransport(ollama_handler), base_url="http://ollama-test")`).
+
+**Pattern 2 — database session via FastAPI dependency override:**
 
 ```python
-from httpx import AsyncClient, ASGITransport
-from app.main import app
 
-async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
-    response = await ac.get("/api/v1/health")
-assert response.status_code == 200
+# tests/test_api_endpoints.py
+
+mock_db = AsyncMock()
+mock_res = MagicMock()
+mock_res.scalars.return_value.all.return_value = []
+mock_db.execute.side_effect = async_mock_execute   # or side_effect=[res1, res2]
+
+async def override_get_db():
+    yield mock_db
+
+app.dependency_overrides[get_db] = override_get_db
+app.dependency_overrides[get_current_user] = override_current_user
 ```
 
-Dependency override for auth + DB:
+Used in `tests/test_api_endpoints.py`, `tests/test_signals_endpoints.py`, `tests/test_truthfulness_and_invariants.py`, `tests/test_calibration_service.py`, `tests/test_signal_routing_workflow.py`, `tests/test_signal_decision_refinement.py`.
 
-```python
-from app.db.session import get_db
-from app.api.deps import get_current_user
-app.dependency_overrides[get_db] = lambda: mock_db
-app.dependency_overrides[get_current_user] = lambda: fake_user
-```
+**Pattern 3 — settings mutation:** `monkeypatch.setattr(settings, "ENABLE_GROK_FALLBACK", True)` (`tests/test_privacy_boundary.py`). Prefer `monkeypatch` over writing to env vars.
 
-Settings mutation via monkeypatch:
+**What to mock:**
+- Outbound LLM/embedding HTTP (`httpx.AsyncClient`) — never hit Ollama/Gemini/Grok in the default suite.
+- SQLAlchemy `AsyncSession.execute` results when the test only checks serialization/routing.
+- Time-consuming or environment-dependent config.
 
-```python
-monkeypatch.setattr(settings, "ENABLE_GROK_FALLBACK", True)
-```
-
-**What to Mock:**
-- Outbound HTTP to any external provider or connector (`MockTransport`, `pytest-httpx`)
-- Database sessions and result scalars (`AsyncMock` + `MagicMock().scalars().all.return_value`)
-- Settings flags that gate optional providers
-- `sys.path`/module import side effects where a provider would otherwise load a model
-
-**What NOT to Mock:**
-- `PIIPHIScrubber` — the privacy boundary is tested against the real regex implementation (`tests/test_privacy_boundary.py`)
-- `validate_privacy_gate()` — tested as real logic, not stubbed, in `tests/test_privacy_boundary.py` and `tests/test_gemini_provider.py`
-- Provider capability declarations — asserted against the real class attributes
-- The FastAPI app object itself — tests use `ASGITransport(app=app)` rather than a re-built app
+**What NOT to mock:**
+- `PIIPHIScrubber`, `DataClassification`, domain config, scoring/red-team/confluence logic — these are pure and are tested for real (`tests/test_foundation.py`, `tests/test_codebase_concerns.py`).
+- The FastAPI app itself — endpoint tests always go through `app` via `ASGITransport`.
+- Anything whose honest behavior is the assertion (provider capability flags, `fallback_used`, `actions_available`).
 
 ## Fixtures and Factories
 
-**Test Data:**
-- No factory library (`factory_boy`, `faker`) is used. Test data is inline literals.
-- Deterministic UUIDs and fingerprints are constructed explicitly, e.g. `fingerprint="approval-fp-<n>"` so the conftest cleanup pattern can find them.
-- The cleanup list in `tests/conftest.py` doubles as the registry of fixture titles — **if you add a test that inserts a `Signal`, add its title pattern there or the row leaks into later runs.**
+**Test data:**
+- No factory library (no factory_boy, no faker). Fixtures are hand-built dicts/pydantic objects inline.
+- LLM responses are inline `json.dumps({...})` payloads shaped like the real provider contract:
+  ```python
+  {"what_changed": "...", "why_it_matters": "...",
+   "primary_function": "MEDICAL_AFFAIRS", "suggested_action": "..."}
+  ```
+- Auth users are constructed directly:
+  ```python
+  User(user_id=uuid.uuid4(), email="developer@metaradar.internal",
+       display_name="MetaRadar Developer", hashed_password="test",
+       role="DEVELOPER", is_active=True)
+  ```
+- Live-DB tests seed signals with recognizable titles (`'Test Signal'`, `'FSM Lifecycle%'`, `'Deterministic E2E Acceptance%'`) and fingerprints (`'approval-fp-%'`) — `tests/conftest.py` deletes exactly those patterns afterward. **If you seed new data, add its pattern to `cleanup_db_connections`.**
 
-**Location:**
-- The only shared fixture is `cleanup_db_connections` in `tests/conftest.py` (autouse, async)
-- All other fixtures are local to a module
-
-**Deterministic seeding:**
-- `backend/app/db/seed.py` (`seed_canonical_sources_if_needed`) and `backend/app/services/auth_service.py` (`seed_demo_users_if_needed`) are invoked at startup and by CI. Both are idempotent by design.
-- `scripts/test_e2e_vertical_slice.py` seeds its own deterministic signals per role before exercising the full workflow.
+**Location:** no `fixtures/` directory. Fixtures live in `tests/conftest.py`; everything else is inline.
 
 ## Coverage
 
-**Requirements:** `pytest-cov>=4.1.0` is installed but **no coverage threshold is configured or enforced** — no `[tool.coverage]` section, no `.coveragerc`, no `--cov-fail-under` in CI.
+**Requirements:** none enforced. `pytest-cov>=4.1.0` is installed but `pytest.ini` has no `addopts`/`--cov` and `.github/workflows/ci.yml` does not run coverage. No coverage gate exists today.
 
-**View Coverage:**
+**View coverage:**
+
 ```bash
-pytest --cov=app --cov-report=term-missing
+pytest --cov=backend/app --cov-report=term-missing
 ```
-
-`htmlcov/` and `.coverage` are gitignored.
 
 ## Test Types
 
-**Unit Tests:**
-- Scope: pure logic and single-class behaviour
-- Approach: no DB, no network. Everything mocked. Examples: `tests/test_privacy_boundary.py`, `tests/test_gemini_provider.py`, `tests/test_confluence_semantics.py`, `tests/test_calibration_service.py`
+**Unit tests (default):**
+- Pure-domain and service tests with no I/O: `tests/test_foundation.py`, `tests/test_codebase_concerns.py`, `tests/test_privacy_boundary.py`, `tests/test_provenance.py`, `tests/test_confluence_semantics.py`, `tests/test_config.py`, `tests/test_config_errors.py`.
+- Provider tests with `httpx.MockTransport`: `tests/test_gemini_provider.py`, `tests/test_provider_matrix.py`, `tests/test_retrieval.py`, `tests/test_connector_health.py`.
 
-**Integration Tests:**
-- Scope: endpoints + services against a real Postgres (pgvector image in CI)
-- Approach: `ASGITransport(app=app)` with real DB session, or `AsyncMock` DB where the assertion is about response shape. Examples: `tests/test_api_endpoints.py`, `tests/test_ingestion.py`, `tests/test_retrieval.py`, `tests/test_approval_workflow.py`
-- Require the CI service containers (`pgvector/pgvector:pg16`, `redis:7-alpine`)
+**Integration / API tests:**
+- FastAPI app over `httpx.ASGITransport(app=app)` with mocked DB + dependency overrides: `tests/test_api_endpoints.py`, `tests/test_signals_endpoints.py`, `tests/test_approval_workflow.py`, `tests/test_rbac.py`, `tests/test_security.py`, `tests/test_auth.py`.
+- Workflow/state-machine tests: `tests/test_review_state_machine.py`, `tests/test_signal_routing_workflow.py`, `tests/test_signal_decision_refinement.py`, `tests/test_e2e_calibration_scenario.py`.
 
-**E2E Tests:**
-- Framework: **standalone Python scripts**, not a browser driver. No Playwright/Selenium.
-- `scripts/test_e2e_vertical_slice.py` — logs in as each of the 6 functions, walks queue → evidence inspection → review state transitions → audit verification, and asserts terminal-state locking
-- `scripts/test_demo_scenarios_e2e.py`, `scripts/test_live_ingestion_e2e.py` (network-dependent)
+**Contract / docs tests (repo invariants):**
+- `tests/test_contract_drift.py` — asserts key paths exist in `app.openapi()` and key `export interface` declarations exist in `frontend/types/api.ts`.
+- `tests/test_parity_matrix.py` — every `WIRED` entry in `docs/manifests/feature_parity_manifest.json` must exist in `contracts/openapi.json`, and `docs/FEATURE_PARITY_MATRIX.md` must be regenerated.
 
-**Invariant / regression tests:**
-- `tests/test_truthfulness_and_invariants.py` — asserts the system never fabricates data (data-mode and provenance honesty)
-- `tests/test_codebase_concerns.py` — **encodes entries from `CONCERNS.md` as regression tests.** When you add a concern to CONCERNS.md, this is where its guard test belongs.
-- `tests/test_failure_injection.py` — degraded-path behaviour when providers/DB fail
-- `tests/test_redis_optional.py` — proves the app boots with `REDIS_URL=""` (this is the production Render posture)
+**Live tests (opt-in):**
 
-**Contract tests:**
-- `tests/test_contract_drift.py` plus the CI step `python scripts/export_openapi.py && git diff --exit-code frontend/types/api.ts`
-- The contract's source of truth is the template **inside `scripts/export_openapi.py`**, which re-emits `frontend/types/api.ts` verbatim and writes `contracts/openapi.json`
+```python
+@pytest.mark.live
+@pytest.mark.skipif(not os.getenv("LIVE_XAI_KEY"), reason="Requires LIVE_XAI_KEY env var")
+async def test_grok_live_structured_output():
+```
+
+(`tests/test_providers_live.py`) — skipped unless `LIVE_XAI_KEY` is set; this is the only `skipif`/`skip` in the suite. Run with `-m live` explicitly.
+
+**E2E harnesses (not pytest):** standalone scripts that need a running stack:
+- `scripts/test_e2e_vertical_slice.py` — 6-role stakeholder calibration E2E against `METARADAR_API_URL` (default `http://localhost:8000/api/v1`).
+- `scripts/test_demo_scenarios_e2e.py`, `scripts/test_live_ingestion_e2e.py`.
+
+These are outside `pytest.ini`'s `testpaths = tests`, so `pytest` never collects them.
+
+**Frontend tests:** **none.** No `*.test.tsx`, no Jest/Vitest/Playwright/Cypress config anywhere under `frontend/`. Frontend verification is `tsc --noEmit` + `eslint .` + `pnpm run check:banned-classes` + `next build`.
 
 ## Common Patterns
 
-**Async Testing:**
+**Async testing:**
+
 ```python
 @pytest.mark.asyncio
-async def test_privacy_gate_external_bypass_prevention(monkeypatch):
-    monkeypatch.setattr(settings, "ENABLE_GROK_FALLBACK", True)
-    grok = GrokProvider(api_key="mock-key")
-    assert grok.validate_privacy_gate(DataClassification.PUBLIC) is True
-    assert grok.validate_privacy_gate(DataClassification.CONFIDENTIAL) is False
+async def test_health_endpoints():
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+        res = await ac.get("/api/v1/health")
+    assert res.status_code == 200
+    assert res.json()["status"] == "ok"
 ```
-`asyncio_mode = auto` means `pytest-asyncio` handles the event loop, but the explicit `@pytest.mark.asyncio` decorator is still applied for clarity on every async test.
 
-**Error Testing:**
+**Error / rejection testing:**
+
 ```python
+
+# tests/test_privacy_boundary.py
+
 with pytest.raises(PermissionError):
     await grok.generate_intelligence(
         evidence=["Patient record user@site.com"],
@@ -284,45 +264,25 @@ with pytest.raises(PermissionError):
         classification=DataClassification.CONFIDENTIAL,
     )
 ```
-Typed exceptions are asserted by type; HTTP failures are asserted by status code on the `ASGITransport` response.
 
-**Conditional/Skip:**
-```python
-pytest.mark.skipif(...)      # 1 usage
-pytest.mark.live             # 1 usage — external services; declared in pytest.ini markers
-```
-Run the safe subset with `pytest -m "not live"`.
+Plus flag-level assertions: `assert grok.validate_privacy_gate(DataClassification.UNKNOWN) is False`.
 
-## Test Coverage Gaps
+**Configuration-error testing:** `tests/test_config_errors.py` asserts bad config is reported honestly rather than crashing the app.
 
-**Frontend behaviour:**
-- What's not tested: every React component and all client-side logic. There is no component or interaction test of any kind.
-- Risk: `frontend/lib/api.ts` (1,139 lines) performs runtime shape normalization in `frontend/lib/mappers.ts` against a hand-maintained contract; a mapper/contract divergence is only caught by `tsc`, not by behaviour.
-- Priority: Medium
+**Standalone dual-mode test file** (`tests/test_foundation.py`) — pytest collects it normally, and `python tests/test_foundation.py` runs the same functions through `asyncio.run(run_tests())` with `[PASS]` prints. CI historically used the standalone form; keep it working if you edit that file.
 
-**Streaming (SSE) path:**
-- What's not tested: `POST /api/v1/athena/stream` end-to-end. `tests/test_gemma_stream.py` covers 4 functions of local streaming, but the full Athena citation-streaming route (`backend/app/api/v1/endpoints/signals.py:1630`) has no test.
-- Risk: the flagship demo surface could regress silently.
-- Priority: High
+## Quality Gate Matrix (from `docs/rules/TESTING_STRATEGY.md`)
 
-**The production entrypoint's failure branch:**
-- What's not tested: `backend/run.py` behaviour when `alembic upgrade head` fails — this branch is deliberately designed to still bind the port.
-- `tests/test_launchers.py` covers `setup.py`/`start.py` but not this production path.
-- Priority: Medium
+Run in this order before declaring work done:
+1. `cd frontend && pnpm exec tsc --noEmit`
+2. `cd frontend && pnpm lint`  (`eslint .`)
+3. `python tests/test_foundation.py` / `pytest -v`
+4. `python scripts/export_openapi.py` then `git diff --exit-code frontend/types/api.ts`
+5. Alembic migration verification (`alembic upgrade head`, `alembic current`)
+6. `docker compose config`
 
-**Scheduler backoff/jitter math:**
-- What's not tested: `SourceScheduler._connector_worker_loop` timing, backoff growth, and the NewsAPI quota-preservation branch (`quota_remaining < 15`).
-- Risk: quota exhaustion or hot-looping in production with no failing test.
-- Priority: Medium
-
-**Celery-style concurrency / multi-instance behaviour:**
-- What's not tested: advisory-lock interaction across two concurrent scheduler instances. `try_advisory_lock` is exercised only in single-process tests.
-- Priority: Low
-
-**No coverage threshold:**
-- What's not enforced: `pytest-cov` is installed but CI fails no build on coverage regression, so new untested code can land freely.
-- Priority: Low
+CI (`.github/workflows/ci.yml`) runs all of the above plus `pnpm run check:banned-classes` and `pnpm build`, against real Postgres 16 (pgvector) and Redis 7 service containers with migrations + `backend/app/db/seed.py` applied first.
 
 ---
 
-*Testing analysis: 2026-10-02*
+*Testing analysis: 2026-12-03*
