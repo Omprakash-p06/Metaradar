@@ -70,7 +70,7 @@ export function ConfluenceWorkspace() {
         <div className="panel kpi">
           <p className="eyebrow">Confluences detected</p>
           <div className="kpi-value">
-            <strong style={{ color: 'var(--signal)' }}>{alerts.length}</strong>
+            <strong>{alerts.length}</strong>
             <span>Active clusters</span>
           </div>
         </div>
@@ -89,10 +89,14 @@ export function ConfluenceWorkspace() {
           </div>
         </div>
         <div className="panel kpi">
-          <p className="eyebrow">Cluster alignment</p>
+          <p className="eyebrow">Highest score</p>
           <div className="kpi-value">
-            <strong style={{ color: 'var(--success)' }}>High</strong>
-            <span>Verified</span>
+            <strong>
+              {alerts.length > 0
+                ? Math.round(Math.max(...alerts.map((a) => a.score ?? 0)))
+                : 0}
+            </strong>
+            <span>of 100 · best cluster</span>
           </div>
         </div>
       </div>

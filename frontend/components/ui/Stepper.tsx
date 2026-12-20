@@ -45,6 +45,15 @@ export default function Stepper({
 
   const [internalStep, setInternalStep] = useState(initialStep)
   const [direction, setDirection] = useState(0)
+
+  // Keep the visible step in sync when the parent moves it (e.g. a refreshed
+  // signal arrives while the detail view is open). `initialStep` is only the
+  // mount value otherwise, so without this the stepper goes stale.
+  React.useEffect(() => {
+    if (controlledStep === undefined) {
+      setInternalStep(Math.min(Math.max(initialStep, 1), Math.max(steps.length, 1)))
+    }
+  }, [initialStep, controlledStep, steps.length])
   const activeStep = controlledStep !== undefined ? controlledStep : internalStep
   const totalSteps = steps.length
 

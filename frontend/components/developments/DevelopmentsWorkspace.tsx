@@ -54,7 +54,7 @@ export function DevelopmentsWorkspace() {
     developments.forEach((d) => {
       if (d.modality) s.add(d.modality)
     })
-    return s.size || 3
+    return s.size
   }, [developments])
 
   // Unique modalities & stages for filtering
@@ -111,7 +111,7 @@ export function DevelopmentsWorkspace() {
         <div className="panel kpi">
           <p className="eyebrow">Tracked developments</p>
           <div className="kpi-value">
-            <strong style={{ color: 'var(--signal)' }}>{developments.length}</strong>
+            <strong>{developments.length}</strong>
             <span>Active programs</span>
           </div>
         </div>
@@ -125,15 +125,24 @@ export function DevelopmentsWorkspace() {
         <div className="panel kpi">
           <p className="eyebrow">Therapeutic modalities</p>
           <div className="kpi-value">
-            <strong style={{ fontSize: '24px' }}>{modalitiesCount} Classes</strong>
-            <span>Gene Tx · mAb · RNAi</span>
+            <strong>{modalitiesCount}</strong>
+            <span>Classes in view</span>
           </div>
         </div>
         <div className="panel kpi">
-          <p className="eyebrow">Pipeline engine</p>
+          <p className="eyebrow">Approved programs</p>
           <div className="kpi-value">
-            <strong style={{ color: 'var(--success)' }}>Active</strong>
-            <span>FSM v5.1</span>
+            <strong>
+              {
+                developments.filter(
+                  (d) =>
+                    d.current_stage.toLowerCase().includes('approved') ||
+                    d.current_stage.toLowerCase().includes('authorized') ||
+                    d.current_stage.toLowerCase().includes('authorised'),
+                ).length
+              }
+            </strong>
+            <span>Reached approval</span>
           </div>
         </div>
       </div>
@@ -183,7 +192,7 @@ export function DevelopmentsWorkspace() {
           <span className="text-[10px] uppercase font-bold text-[var(--muted-foreground)] mr-1 tracking-wider">
             Modality:
           </span>
-          {['ALL', 'Gene Therapy', 'Bispecific', 'RNAi', 'Anti-TFPI'].map((mod) => (
+          {['ALL', ...availableModalities].map((mod) => (
             <button
               key={mod}
               onClick={() => setSelectedModality(mod)}

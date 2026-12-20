@@ -59,6 +59,13 @@ import Counter from '@/components/ui/Counter'
 import AnimatedCounter from '@/components/ui/AnimatedCounter'
 import { GlowingThinkingButton } from '@/components/ui/GlowingThinkingButton'
 import Stepper, { Step } from '@/components/ui/Stepper'
+import { LifecycleStageTrack } from '@/components/lifecycles/LifecycleStageTrack'
+import {
+  LIFECYCLE_STAGES,
+  classifyStage,
+  formatStageDate,
+  summariseLifecycle,
+} from '@/lib/lifecycle'
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import {
   askAthena,
@@ -757,21 +764,15 @@ function KPI({
 }) {
   const isNumeric = typeof value === 'number'
 
+  const valueText = isNumeric ? '' : String(value)
   return (
     <Card className="kpi">
       <p className="eyebrow">{label}</p>
       <div className="kpi-value">
-        <strong className="kpi-number">
+        <strong className={`kpi-number${valueText.length > 12 ? ' kpi-value-text' : ''}`}>
           {isNumeric ? <AnimatedCounter value={value} duration={850} /> : value}
         </strong>
         <span className={`kpi-change ${accent ?? 'positive'}`}>{change}</span>
-      </div>
-      <div className="micro-bars">
-        <i />
-        <i />
-        <i />
-        <i />
-        <i />
       </div>
     </Card>
   )
@@ -1500,9 +1501,27 @@ export function ConfluencePage() {
 
       <div className="kpi-grid">
         <KPI label="Confluences Detected" value={items.length} change="Live" accent="text-emerald" />
-        <KPI label="Average Evidence Depth" value={items.length > 0 ? '3.4 sources' : '0'} change="Validated" />
-        <KPI label="Primary Cluster" value="Haemophilia A / Durability" change="Active" />
-        <KPI label="Detection Window" value="48 Hours" change="Rolling" />
+        <KPI
+          label="Average Evidence Depth"
+          value={
+            items.length > 0
+              ? `${(items.reduce((sum, c) => sum + (c.signal_count || 0), 0) / items.length).toFixed(1)} signals`
+              : '0'
+          }
+          change="Per cluster"
+        />
+        <KPI
+          label="Most Common Type"
+          value={
+            items.length > 0
+              ? items
+                  .map((c) => c.confluence_type)
+                  .sort((a, b) => items.filter((c) => c.confluence_type === b).length - items.filter((c) => c.confluence_type === a).length)[0]
+              : '—'
+          }
+          change="Across clusters"
+        />
+        <KPI label="Detection Window" value={48} change="Hours, rolling" />
       </div>
 
       <div className="grid gap-4">
@@ -1955,6 +1974,9 @@ export function LifecyclePage() {
   const [selectedAsset, setSelectedAsset] = useState<string>('ALL')
   const [viewMode, setViewMode] = useState<'stepper' | 'chronological'>('stepper')
   const [searchQuery, setSearchQuery] = useState('')
+  // Stage the user is inspecting, per development. Defaults to current stage.
+  const [selectedStageByAsset, setSelectedStageByAsset] = useState<Record<string, number>>({})
+  const usingSeededFallback = !loading && (!lifecycles || lifecycles.length === 0)
 
   // Unique assets for filter chips
   const availableAssets = useMemo(() => {
@@ -2010,10 +2032,35 @@ export function LifecyclePage() {
       />
 
       <div className="kpi-grid">
-        <KPI label="Tracked Developments" value={availableAssets.length} change="7 Clinical Assets" accent="text-emerald" />
-        <KPI label="Active Modalities" value="Gene Therapy · Bispecific mAb · RNAi" change="Verified" />
-        <KPI label="Total Recorded Milestones" value={items.length} change="Chronological" />
-        <KPI label="Clinical Transition Engine" value="FSM Engine" change="Deterministic" />
+        <KPI label="Tracked Developments" value={availableAssets.length} change="Programs with milestones" accent="text-emerald" />
+        <KPI
+          label="Modalities"
+          value={new Set(items.map((i) => i.modality).filter(Boolean)).size}
+          change="Classes in view"
+        />
+        <KPI
+          label="Assets Approved"
+          value={
+            new Set(
+              items
+                .filter((i) => {
+                  const stage = classifyStage(i.stage)
+                  return stage === 'approved' || stage === 'post_market'
+                })
+                .map((i) => i.development_id),
+            ).size
+          }
+          change="Reached approval or beyond"
+        />
+        <KPI
+          label="Recorded Milestones"
+          value={items.length}
+          change={
+            items.length > 0
+              ? `Latest ${formatStageDate(items.reduce((latest, i) => (new Date(i.event_date) > new Date(latest) ? i.event_date : latest), items[0].event_date))}`
+              : 'No events yet'
+          }
+        />
       </div>
 
       {/* Interactive Controls Bar: View Mode, Search, Asset Pills */}
@@ -2080,7 +2127,7 @@ export function LifecyclePage() {
                 : 'bg-[var(--surface)] text-[var(--muted-foreground)] border-[var(--border)] hover:border-[var(--foreground)] hover:text-[var(--foreground)]'
             }`}
           >
-            All Programs ({items.length})
+            All Programs ({availableAssets.length})
           </button>
           {availableAssets.map((asset) => {
             const count = items.filter((i) => i.development_id === asset.id).length
@@ -2101,6 +2148,23 @@ export function LifecyclePage() {
         </div>
       </div>
 
+      {usingSeededFallback && (
+        <div className="degraded-banner" role="status" style={{ marginBottom: 14, borderRadius: 8 }}>
+          <AlertTriangle size={15} />
+          <span>
+            Live lifecycle API returned no events{error ? ` (${error.message})` : ''} — showing seeded reference
+            milestones. Dates and stages below are reference data, not live records.
+          </span>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="inline-flex items-center gap-1 text-xs font-semibold underline"
+          >
+            <RefreshCw size={12} /> Retry
+          </button>
+        </div>
+      )}
+
       <Card className="lifecycle-tint">
         {loading && !lifecycles ? (
           <div className="py-12 text-center text-[var(--muted-foreground)]">
@@ -2113,6 +2177,13 @@ export function LifecyclePage() {
               <div className="lifecycle-stepper-list">
                 {lifecycleGroups.map((events) => {
                   const first = events[0]
+                  const summary = summariseLifecycle(events)
+                  const currentStage = LIFECYCLE_STAGES[summary.currentIndex]
+                  const selectedIndex =
+                    selectedStageByAsset[first.development_id] ?? summary.currentIndex
+                  const selectedStage = LIFECYCLE_STAGES[selectedIndex]
+                  const selectedEvents = summary.eventsByStage.get(selectedStage.key) ?? []
+                  const discontinuedEvents = summary.eventsByStage.get('discontinued') ?? []
                   return (
                     <div key={`stepper-${first.development_id}`} className="lifecycle-stepper-card">
                       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 mb-3">
@@ -2129,30 +2200,70 @@ export function LifecyclePage() {
                             {` · ${first.disease}`}
                           </p>
                         </div>
-                        <Badge tone="high">{events.length} milestones</Badge>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <Badge tone="neutral">
+                            {summary.discontinued ? 'Discontinued' : `Now: ${currentStage.label}`}
+                          </Badge>
+                          {summary.lastEventDate && (
+                            <Badge tone="neutral">Latest {formatStageDate(summary.lastEventDate)}</Badge>
+                          )}
+                          <Badge tone="high">{events.length} milestones</Badge>
+                        </div>
                       </div>
-                      <Stepper initialStep={events.length} showNavigationControls={false}>
-                        {events.map((event) => (
-                          <Step
-                            key={event.lifecycle_id}
-                            title={event.stage}
-                            subtitle={new Date(event.event_date).toLocaleDateString('en-US', {
-                              month: 'short',
-                              year: 'numeric',
-                            })}
-                          >
-                            <div className="text-xs">
-                              <p className="font-semibold text-[var(--foreground)] mb-1">{event.stage}</p>
-                              <p className="text-[var(--muted-foreground)] m-0 leading-relaxed">
-                                {event.notes || 'Lifecycle milestone recorded by the transition engine.'}
-                              </p>
-                              <span className="inline-block mt-2 text-[10px] text-[var(--muted-foreground)] font-mono">
-                                Verified Date: {new Date(event.event_date).toLocaleDateString()}
-                              </span>
-                            </div>
-                          </Step>
-                        ))}
-                      </Stepper>
+
+                      <LifecycleStageTrack
+                        summary={summary}
+                        assetName={first.asset_name || first.development_title}
+                        selectedIndex={selectedIndex}
+                        onSelect={(index) =>
+                          setSelectedStageByAsset((prev) => ({
+                            ...prev,
+                            [first.development_id]: index,
+                          }))
+                        }
+                      />
+
+                      <div className="stepper-body" style={{ marginTop: 12 }}>
+                        <p className="eyebrow" style={{ marginBottom: 2 }}>
+                          {selectedStage.label} — {selectedStage.detail}
+                        </p>
+                        {selectedEvents.length > 0 ? (
+                          <div className="timeline-track" style={{ marginTop: 8 }}>
+                            {selectedEvents.map((event) => (
+                              <div key={event.lifecycle_id} className="timeline-node">
+                                <div className="flex flex-wrap items-center gap-2 mb-1">
+                                  <strong className="text-xs text-[var(--foreground)] font-bold">
+                                    {event.stage}
+                                  </strong>
+                                  <span className="text-[10px] text-[var(--muted-foreground)] font-mono">
+                                    {formatStageDate(event.event_date)}
+                                  </span>
+                                </div>
+                                {event.notes && (
+                                  <p className="text-xs text-[var(--muted-foreground)] m-0 leading-relaxed">
+                                    {event.notes}
+                                  </p>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        ) : selectedIndex < summary.currentIndex ? (
+                          <p className="text-xs text-[var(--muted-foreground)] m-0">
+                            Passed on the way to {currentStage.label} — no milestone was recorded at
+                            this stage.
+                          </p>
+                        ) : (
+                          <p className="text-xs text-[var(--muted-foreground)] m-0">
+                            Not reached yet.
+                          </p>
+                        )}
+                        {summary.discontinued && discontinuedEvents.length > 0 && (
+                          <p className="text-xs m-0" style={{ marginTop: 10, color: 'var(--danger)' }}>
+                            Discontinuation recorded: {discontinuedEvents[0].stage} (
+                            {formatStageDate(discontinuedEvents[0].event_date)})
+                          </p>
+                        )}
+                      </div>
                     </div>
                   )
                 })}
@@ -2174,7 +2285,7 @@ export function LifecyclePage() {
                           })}
                         </span>
                       </div>
-                      <Badge tone="high">{event.stage}</Badge>
+                      <Badge tone="neutral">{LIFECYCLE_STAGES.find((s) => s.key === classifyStage(event.stage))?.label ?? event.stage}</Badge>
                     </div>
                     <p className="text-xs text-[var(--muted-foreground)] mb-1">
                       Program: <span className="text-[var(--foreground)]">{event.development_title}</span>
