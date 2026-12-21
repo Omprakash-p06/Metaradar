@@ -233,9 +233,9 @@ export default function LoginPage() {
 
         <div className="login-brand-body">
           <p className="login-eyebrow">Clinical intelligence · Haemophilia</p>
-          <h1>Decision intelligence for what matters.</h1>
+          <h1>Track haemophilia treatments.</h1>
           <p className="login-lede">
-            Evidence-grounded signals and decision alerts across the haemophilia landscape, routed to the function that needs to act.
+            Review trial results, regulatory decisions and safety updates with the teams responsible for each treatment.
           </p>
 
           <ol className="login-points">

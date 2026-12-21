@@ -485,7 +485,7 @@ export function SignalDetailWorkspace({
                     : 'Describe operational follow-up (e.g. updated ICER dossier, briefed commercial lead)...'
                 }
                 rows={2}
-                className="w-full px-3 py-2 text-xs rounded-md bg-[var(--surface)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] resize-none"
+                className="w-full px-3 py-2 text-xs rounded-md bg-[var(--surface)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:border-[var(--primary)] resize-none"
               />
               <div className="flex items-center justify-end gap-2">
                 <button
@@ -1052,7 +1052,7 @@ export function SignalDetailWorkspace({
             value={athenaQuery}
             onChange={(e) => setAthenaQuery(e.target.value)}
             placeholder={`e.g. "What are the regulatory approval risks for ${signal.disease || 'this asset'}?"`}
-            className="flex-1 px-3 py-2 text-xs rounded-md bg-[var(--surface-secondary)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)]"
+            className="flex-1 px-3 py-2 text-xs rounded-md bg-[var(--surface-secondary)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:border-[var(--primary)]"
           />
           <GlowingThinkingButton
             type="submit"

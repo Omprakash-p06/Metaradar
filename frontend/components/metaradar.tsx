@@ -478,7 +478,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <span className="topbar-brand-title">
                 MetaRadar
               </span>
-              <span className="badge badge-critical hidden sm:inline-flex">
+              <span className="badge badge-neutral hidden sm:inline-flex">
                 Haemophilia
               </span>
             </div>
@@ -1920,9 +1920,9 @@ export function LifecyclePage() {
   return (
     <>
       <SectionTitle
-        eyebrow="Asset & Compound State Machine"
+        eyebrow="Drug development"
         title="Lifecycle Timelines"
-        detail="Chronological stage progression across 9 finite state machine transitions."
+        detail="Select a stage to see recorded milestones, or compare all treatments by date."
       />
 
       <div className="kpi-grid">
@@ -1967,7 +1967,7 @@ export function LifecyclePage() {
               aria-pressed={viewMode === 'stepper'}
               onClick={() => setViewMode('stepper')}
             >
-              Asset Steppers
+              By treatment
             </button>
             <button
               type="button"
