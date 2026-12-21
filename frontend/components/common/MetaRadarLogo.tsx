@@ -37,12 +37,12 @@ export function MetaRadarLogo({
             <stop offset="100%" stopColor="#f1f5f9" />
           </linearGradient>
           <linearGradient id="logoCrossLight" x1="50" y1="50" x2="130" y2="130" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#f43f5e" />
-            <stop offset="100%" stopColor="#e11d48" />
+            <stop offset="0%" stopColor="#0f766e" />
+            <stop offset="100%" stopColor="#0b5f66" />
           </linearGradient>
           <linearGradient id="logoSweepLight" x1="90" y1="90" x2="155" y2="35" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#e11d48" stopOpacity="0.2" />
-            <stop offset="100%" stopColor="#e11d48" stopOpacity="0" />
+            <stop offset="0%" stopColor="#0b5f66" stopOpacity="0.2" />
+            <stop offset="100%" stopColor="#0b5f66" stopOpacity="0" />
           </linearGradient>
         </defs>
 
@@ -84,7 +84,7 @@ export function MetaRadarLogo({
             Z
           "
           fill="url(#logoCrossLight)"
-          filter="drop-shadow(0 2px 6px rgba(225, 29, 72, 0.35))"
+          filter="drop-shadow(0 2px 6px rgba(11, 95, 102, 0.35))"
         />
 
         {/* Inner Plus Shimmer Line */}
@@ -125,20 +125,20 @@ export function MetaRadarLogo({
     >
       <defs>
         <linearGradient id="logoBgDark" x1="0" y1="0" x2="180" y2="180" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#0e1726" />
-          <stop offset="100%" stopColor="#030712" />
+          <stop offset="0%" stopColor="#0b1d22" />
+          <stop offset="100%" stopColor="#061216" />
         </linearGradient>
         <linearGradient id="logoCrossDark" x1="50" y1="50" x2="130" y2="130" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#ff3b60" />
-          <stop offset="100%" stopColor="#e11d48" />
+          <stop offset="0%" stopColor="#5eead4" />
+          <stop offset="100%" stopColor="#0b5f66" />
         </linearGradient>
         <linearGradient id="logoSweepDark" x1="90" y1="90" x2="155" y2="35" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#ff3b60" stopOpacity="0.35" />
-          <stop offset="100%" stopColor="#ff3b60" stopOpacity="0" />
+          <stop offset="0%" stopColor="#5eead4" stopOpacity="0.35" />
+          <stop offset="100%" stopColor="#5eead4" stopOpacity="0" />
         </linearGradient>
         <radialGradient id="logoGlowDark" cx="90" cy="90" r="70" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#e11d48" stopOpacity="0.35" />
-          <stop offset="100%" stopColor="#e11d48" stopOpacity="0" />
+          <stop offset="0%" stopColor="#0b5f66" stopOpacity="0.35" />
+          <stop offset="100%" stopColor="#0b5f66" stopOpacity="0" />
         </radialGradient>
       </defs>
 
@@ -183,7 +183,7 @@ export function MetaRadarLogo({
           Z
         "
         fill="url(#logoCrossDark)"
-        filter="drop-shadow(0 2px 8px rgba(225, 29, 72, 0.5))"
+        filter="drop-shadow(0 2px 8px rgba(20, 184, 166, 0.5))"
       />
 
       {/* Inner Plus Shimmer Line */}

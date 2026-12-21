@@ -1,16 +1,11 @@
 import type { Metadata, Viewport } from 'next'
-import { Plus_Jakarta_Sans } from 'next/font/google'
+import '@fontsource-variable/hanken-grotesk'
+import '@fontsource/ibm-plex-mono/latin-400.css'
+import '@fontsource/ibm-plex-mono/latin-500.css'
 import './globals.css'
 import { ThemeProvider } from '@/components/theme/ThemeProvider'
 import { AuthProvider } from '@/context/AuthContext'
 import { ScrollReveal } from '@/components/common/ScrollReveal'
-
-const plusJakarta = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  display: 'swap',
-  variable: '--font-sans',
-  weight: ['300', '400', '500', '600', '700', '800'],
-})
 
 export const metadata: Metadata = {
   title: 'MetaRadar | Decision Intelligence',
@@ -25,8 +20,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   colorScheme: 'light dark',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#eef2f6' },
-    { media: '(prefers-color-scheme: dark)', color: '#0b1220' },
+    { media: '(prefers-color-scheme: light)', color: '#f2f7f7' },
+    { media: '(prefers-color-scheme: dark)', color: '#081418' },
   ],
 }
 
@@ -36,8 +31,8 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning data-scroll-behavior="smooth" className={plusJakarta.variable}>
-      <body className={`${plusJakarta.className} antialiased bg-background text-foreground min-h-screen font-sans tracking-tight`}>
+    <html lang="en" suppressHydrationWarning data-scroll-behavior="smooth">
+      <body className="antialiased bg-background text-foreground min-h-screen font-sans">
         <ThemeProvider>
           <AuthProvider>
             <ScrollReveal />
