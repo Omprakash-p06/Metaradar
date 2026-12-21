@@ -6,7 +6,6 @@ import { fetchSourcesHealth, triggerIngestAndPipelineSync } from '@/lib/api'
 import { formatError, FormattedError } from '@/lib/errors'
 import { SectionTitle, Card, Badge } from '@/components/metaradar'
 import { ErrorState } from '../common/ErrorState'
-import { SpecularButton } from '@/components/ui/SpecularButton'
 import { Activity, AlertTriangle, BookOpen, CheckCircle2, RefreshCw, Zap } from 'lucide-react'
 
 export function SourcesOperationsWorkspace() {
@@ -120,43 +119,29 @@ export function SourcesOperationsWorkspace() {
           {sources.length} active connectors · Autonomous background scheduler active
         </div>
         <div className="flex items-center gap-2">
-          <button
-            onClick={loadSources}
-            className="inline-flex items-center gap-1.5 px-3.5 h-8 rounded text-xs font-medium border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] hover:border-[var(--signal)] transition"
-          >
+          <button type="button" onClick={loadSources} className="btn">
             <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
-            <span>Refresh Telemetry</span>
+            <span>Refresh telemetry</span>
           </button>
-          <SpecularButton
-            size="default"
-            radius={8}
-            intensity={1.2}
-            shineSize={14}
-            shineFade={45}
-            thickness={1}
-            speed={0.4}
-            followMouse
-            proximity={220}
-            loading={syncing}
-            autoAnimate={syncing}
+          <button
+            type="button"
             onClick={handleLiveSync}
             disabled={syncing}
-            title="Trigger live multi-source biomedical ingestion run"
             aria-label="Run live ingestion now"
-            className="h-8 shadow-sm cursor-pointer"
+            className="btn btn-primary"
           >
             {syncing ? (
               <>
-                <RefreshCw size={13} className="animate-spin text-[var(--primary)]" />
-                <span className="font-semibold">Ingesting Live Data...</span>
+                <RefreshCw size={13} className="animate-spin" />
+                <span>Ingesting live data...</span>
               </>
             ) : (
               <>
-                <Zap size={13} className="text-amber-400" />
-                <span className="font-semibold">Run Ingestion Now</span>
+                <Zap size={13} />
+                <span>Run ingestion now</span>
               </>
             )}
-          </SpecularButton>
+          </button>
         </div>
       </div>
 
@@ -205,69 +190,49 @@ export function SourcesOperationsWorkspace() {
       )}
 
       {!loading && !error && sources.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="source-grid">
           {sources.map((s) => (
-            <Card key={s.source_id} className="flex flex-col justify-between">
+            <article key={s.source_id} className="source-card">
               <div>
-                <div className="card-heading">
+                <header className="source-card-head">
                   <div>
-                    <div className="flex items-center gap-1.5 mb-1">
-                      <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-[var(--surface-secondary)] border border-[var(--border)] text-[var(--muted-foreground)]">
-                        Tier {s.tier || 1}
-                      </span>
-                      <h2 className="text-sm font-semibold truncate">{s.name}</h2>
-                    </div>
-                    <p className="muted panel-subtitle font-mono text-[10px]">
-                      {s.source_id} · {s.freshness_class}
+                    <h3 className="source-card-name">{s.name}</h3>
+                    <p className="source-card-id">
+                      Tier {s.tier || 1} · {s.source_id} · {s.freshness_class}
                     </p>
                   </div>
                   <Badge tone={getBadgeTone(s.connector_status)}>
                     {s.connector_status === 'NO_NEW_DATA' ? 'NO NEW DATA' : s.connector_status}
                   </Badge>
-                </div>
+                </header>
 
                 {s.configuration_error_message && (
-                  <div
-                    className="p-2.5 rounded text-[11px] leading-normal my-2 border"
-                    style={{
-                      borderColor: 'color-mix(in srgb, var(--danger) 30%, transparent)',
-                      background: 'color-mix(in srgb, var(--danger) 10%, var(--surface))',
-                      color: 'var(--danger)',
-                    }}
-                  >
-                    <strong className="block mb-0.5">⚠️ Credential Configuration Required</strong>
-                    <span>{s.configuration_error_message}</span>
-                  </div>
+                  <p className="source-card-error">
+                    <strong>Credential configuration required</strong>
+                    {s.configuration_error_message}
+                  </p>
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-2 text-xs pt-3 border-t border-[var(--border)] mt-3">
-                <div className="p-2 rounded border border-[var(--border)]" style={{ background: 'var(--surface-secondary)' }}>
-                  <div className="text-[9px] text-[var(--muted-foreground)] uppercase font-semibold">Latency</div>
-                  <div className="font-mono text-[var(--foreground)] mt-0.5 text-xs">
-                    {s.latency_ms !== null && s.latency_ms !== undefined ? `${s.latency_ms} ms` : 'N/A'}
-                  </div>
+              <dl className="source-metrics">
+                <div>
+                  <dt>Latency</dt>
+                  <dd>{s.latency_ms !== null && s.latency_ms !== undefined ? `${s.latency_ms} ms` : 'N/A'}</dd>
                 </div>
-                <div className="p-2 rounded border border-[var(--border)]" style={{ background: 'var(--surface-secondary)' }}>
-                  <div className="text-[9px] text-[var(--muted-foreground)] uppercase font-semibold">Accepted</div>
-                  <div className="font-mono mt-0.5 text-xs font-semibold" style={{ color: 'var(--success)' }}>
-                    {s.records_accepted || 0}
-                  </div>
+                <div>
+                  <dt>Accepted</dt>
+                  <dd className="is-ok">{s.records_accepted || 0}</dd>
                 </div>
-                <div className="p-2 rounded border border-[var(--border)]" style={{ background: 'var(--surface-secondary)' }}>
-                  <div className="text-[9px] text-[var(--muted-foreground)] uppercase font-semibold">New Records</div>
-                  <div className="font-mono text-[var(--foreground)] mt-0.5 text-xs">
-                    {s.records_new || 0}
-                  </div>
+                <div>
+                  <dt>New</dt>
+                  <dd>{s.records_new || 0}</dd>
                 </div>
-                <div className="p-2 rounded border border-[var(--border)]" style={{ background: 'var(--surface-secondary)' }}>
-                  <div className="text-[9px] text-[var(--muted-foreground)] uppercase font-semibold">Last Success</div>
-                  <div className="font-mono text-[var(--foreground)] mt-0.5 text-[10px] truncate">
-                    {s.last_success ? new Date(s.last_success).toLocaleTimeString() : 'Never'}
-                  </div>
+                <div>
+                  <dt>Last success</dt>
+                  <dd>{s.last_success ? new Date(s.last_success).toLocaleTimeString() : 'Never'}</dd>
                 </div>
-              </div>
-            </Card>
+              </dl>
+            </article>
           ))}
         </div>
       )}
