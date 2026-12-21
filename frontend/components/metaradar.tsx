@@ -66,7 +66,6 @@ import {
   formatStageDate,
   summariseLifecycle,
 } from '@/lib/lifecycle'
-import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import {
   askAthena,
   getAthenaSuggestedQuestions,
@@ -839,56 +838,6 @@ export function SignalRow({
       </div>
       <ChevronRight size={17} className="muted" />
     </button>
-  )
-}
-
-function TrendChart({ data }: { data: DashboardOverview['trends'] }) {
-  return (
-    <div className="chart-wrap">
-      <ResponsiveContainer width="100%" height={220}>
-        <AreaChart
-          data={data}
-          margin={{ left: -22, right: 8, top: 10, bottom: 0 }}
-        >
-          <defs>
-            <linearGradient id="trend" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--signal)" stopOpacity={0.35} />
-              <stop offset="100%" stopColor="var(--signal)" stopOpacity={0} />
-            </linearGradient>
-          </defs>
-          <XAxis
-            dataKey="label"
-            axisLine={false}
-            tickLine={false}
-            tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
-          />
-          <YAxis hide domain={[0, 100]} />
-          <Tooltip
-            contentStyle={{
-              background: 'var(--panel)',
-              border: '1px solid var(--border)',
-              borderRadius: 10,
-              color: 'var(--foreground)',
-            }}
-          />
-          <Area
-            type="monotone"
-            dataKey="baseline"
-            stroke="var(--muted-foreground)"
-            strokeDasharray="4 4"
-            fill="none"
-            strokeWidth={1.5}
-          />
-          <Area
-            type="monotone"
-            dataKey="value"
-            stroke="var(--signal)"
-            fill="url(#trend)"
-            strokeWidth={2.5}
-          />
-        </AreaChart>
-      </ResponsiveContainer>
-    </div>
   )
 }
 
@@ -2162,7 +2111,7 @@ export function LifecyclePage() {
                         }
                       />
 
-                      <div className="stepper-body" style={{ marginTop: 12 }}>
+                      <div key={selectedStage.key} className="stepper-body stage-detail" aria-live="polite" style={{ marginTop: 12 }}>
                         <p className="eyebrow" style={{ marginBottom: 2 }}>
                           {selectedStage.label}: {selectedStage.detail}
                         </p>

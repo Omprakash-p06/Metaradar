@@ -1,5 +1,6 @@
 'use client'
 
+import type { CSSProperties } from 'react'
 import { Check } from 'lucide-react'
 import { LIFECYCLE_STAGES, type AssetLifecycle } from '@/lib/lifecycle'
 
@@ -39,7 +40,11 @@ export function LifecycleStageTrack({
               ? ' is-inferred'
               : ''
         return (
-          <li key={stage.key} className={`lifecycle-track-item${state}`}>
+          <li
+            key={stage.key}
+            className={`lifecycle-track-item${state}`}
+            style={{ '--stage-delay': `${index * 65}ms` } as CSSProperties}
+          >
             <button
               type="button"
               className="lifecycle-stage"

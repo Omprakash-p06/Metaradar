@@ -145,9 +145,9 @@ export function ConfluenceWorkspace() {
         <div className="grid gap-4">
           {alerts.map((item) => (
             <Card key={item.confluence_id}>
-              <div className="flex items-start justify-between gap-4 mb-2">
+              <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-4 mb-2">
                 <div>
-                  <div className="flex items-center gap-2 mb-1">
+                  <div className="flex flex-wrap items-center gap-2 mb-1">
                     <Badge tone="high">{item.confluence_type || 'Confirmed'} Confluence</Badge>
                     <span className="text-xs font-mono text-[var(--muted-foreground)]">
                       {(item.independent_sources_count ?? item.signal_count) === 1
@@ -167,7 +167,12 @@ export function ConfluenceWorkspace() {
 
                 <div className="text-right shrink-0">
                   <div className="text-sm font-mono font-bold" style={{ color: 'var(--signal)' }}>
-                    Score: {item.score !== undefined ? `${item.score} / 100` : '0.0 / 100'}
+                    Score: {item.score == null ? 'Unavailable' : `${item.score} / 100`}
+                    {item.score != null && (
+                      <div className="confluence-meter" aria-hidden="true">
+                        <span style={{ width: `${Math.max(0, Math.min(100, item.score))}%` }} />
+                      </div>
+                    )}
                   </div>
                   <button
                     onClick={() => handleInspect(item)}
