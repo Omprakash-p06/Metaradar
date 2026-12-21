@@ -136,7 +136,7 @@ export async function getDevelopments(
   signal?: AbortSignal
 ): Promise<DevelopmentSummary[]> {
   const actualSignal = diseaseOrSignal instanceof AbortSignal ? diseaseOrSignal : signal
-  return fetchDevelopments(limit || 50, actualSignal)
+  return fetchDevelopments(limit || 50, false, actualSignal)
 }
 
 export const getSources = fetchSources
@@ -917,8 +917,14 @@ export async function fetchMissingSignals(
   return apiFetch<MissingSignalWatchItem[]>(`/missing-signals${q}`, undefined, signal)
 }
 
-export async function fetchDevelopments(limit: number = 50, signal?: AbortSignal): Promise<DevelopmentSummary[]> {
-  return apiFetch<DevelopmentSummary[]>(`/developments?limit=${limit}`, undefined, signal)
+export async function fetchDevelopments(
+  limit: number = 50,
+  trackedOnly: boolean = false,
+  signal?: AbortSignal
+): Promise<DevelopmentSummary[]> {
+  const params = new URLSearchParams({ limit: String(limit) })
+  if (trackedOnly) params.set('tracked_only', 'true')
+  return apiFetch<DevelopmentSummary[]>(`/developments?${params.toString()}`, undefined, signal)
 }
 
 export async function fetchSources(signal?: AbortSignal): Promise<SourceRegistryItem[]> {

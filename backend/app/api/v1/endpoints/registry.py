@@ -13,6 +13,7 @@ router = APIRouter()
 async def get_developments_registry(
     disease: Optional[str] = Query(None),
     stage: Optional[str] = Query(None),
+    tracked_only: bool = Query(False, description="Return only asset-linked program tracks."),
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
     db: AsyncSession = Depends(get_db),
@@ -56,6 +57,8 @@ async def get_developments_registry(
         query = query.where(Development.disease.ilike(f"%{escaped_disease}%", escape="\\"))
     if stage:
         query = query.where(Development.current_stage == stage)
+    if tracked_only:
+        query = query.where(Development.asset_id.isnot(None))
 
     query = query.order_by(Development.updated_at.desc()).offset(offset).limit(limit)
     result = await db.execute(query)

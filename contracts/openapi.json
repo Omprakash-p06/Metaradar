@@ -1397,6 +1397,18 @@
             }
           },
           {
+            "name": "tracked_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Return only asset-linked program tracks.",
+              "default": false,
+              "title": "Tracked Only"
+            },
+            "description": "Return only asset-linked program tracks."
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
@@ -6709,6 +6721,13 @@
           "type": {
             "type": "string",
             "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
           }
         },
         "type": "object",

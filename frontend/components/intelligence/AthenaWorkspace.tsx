@@ -5,24 +5,32 @@ import Link from 'next/link'
 import type { AthenaStreamMeta } from '@/lib/api'
 import { getAthenaSuggestedQuestions, streamAthena } from '@/lib/api'
 import { formatError, FormattedError } from '@/lib/errors'
-import { SectionTitle, Card, Badge } from '@/components/metaradar'
+import { SectionTitle } from '@/components/metaradar'
 import { sanitizeText, sanitizeMarkdownText } from '@/lib/mappers'
 import { ErrorState } from '../common/ErrorState'
-import { BrainCircuit, ChevronRight, Sparkles, ExternalLink } from 'lucide-react'
-import { GlowingThinkingButton } from '@/components/ui/GlowingThinkingButton'
-import { useTheme } from '@/components/theme/ThemeProvider'
+import {
+  BrainCircuit,
+  ChevronRight,
+  Sparkles,
+  ExternalLink,
+  Loader2,
+  ArrowUp,
+  BookOpen,
+  ShieldCheck,
+  Layers,
+} from 'lucide-react'
 
 type AthenaPhase = 'idle' | 'thinking' | 'streaming' | 'done'
 
 function modeLabel(meta: AthenaStreamMeta | null, degraded: boolean): string {
-  if (!meta) return 'Gemma 3 Reasoning'
+  if (!meta) return 'Gemma 3 reasoning'
   switch (meta.response_type) {
     case 'assistant_intro':
-      return 'Assistant Intro'
+      return 'Assistant intro'
     case 'insufficient_evidence':
-      return 'No Grounding Evidence'
+      return 'No grounding evidence'
     default:
-      return degraded ? 'Degraded Factual' : 'Gemma 3 Reasoning'
+      return degraded ? 'Degraded factual' : 'Gemma 3 reasoning'
   }
 }
 
@@ -42,7 +50,6 @@ export function AthenaWorkspace() {
   ])
   const [signalsCount, setSignalsCount] = useState(4)
   const abortRef = useRef<AbortController | null>(null)
-  const { isDark } = useTheme()
 
   useEffect(() => {
     let active = true
@@ -104,6 +111,9 @@ export function AthenaWorkspace() {
     }
   }
 
+  const liveCitations = meta?.evidence.filter((e) => !e.is_synthetic).length ?? 0
+  const fixtureCitations = meta?.evidence.filter((e) => e.is_synthetic).length ?? 0
+
   return (
     <>
       <SectionTitle
@@ -112,160 +122,168 @@ export function AthenaWorkspace() {
         detail="Biomedical question answering with PII/PHI scrubbing and factual evidence grounding."
       />
 
-      <div className="intelligence-grid">
-        <Card className="athena-card">
-          <div className="athena-orbit">
-            <BrainCircuit size={28} />
+      <div className="athena-grid">
+        <section className="athena-panel athena-prompt-panel" aria-label="Ask a question">
+          <div className="athena-intro">
+            <span className="athena-mark" aria-hidden="true">
+              <BrainCircuit size={22} />
+            </span>
+            <p className="eyebrow">Evidence-grounded assistant</p>
+            <h2>Ask anything about the clinical landscape.</h2>
+            <p className="athena-lede">
+              Athena searches the 384-dimensional evidence index, applies PII/PHI scrubbing, and
+              synthesizes answers using local Gemma 3 or privacy-gated fallback.
+            </p>
           </div>
-          <h2>Ask anything about the clinical landscape.</h2>
-          <p className="muted">
-            Athena searches the 384-dimensional vector space, applies PII/PHI scrubbing, and synthesizes answers using local Gemma 3 or privacy-gated fallback.
-          </p>
 
-          <div className="prompt-list">
-            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--signal)] mb-1">
+          <div className="athena-prompts">
+            <div className="athena-prompts-head">
               <Sparkles size={12} />
-              <span>Synthesized from {signalsCount} Active Signals (Gemma 3)</span>
+              <span>Suggested from {signalsCount} active signals</span>
             </div>
-            {suggestedQueries.map((q) => (
-              <button
-                key={q}
-                onClick={() => {
-                  setPrompt(q)
-                  handleQuery(q)
-                }}
+            <ol>
+              {suggestedQueries.map((q, idx) => (
+                <li key={q}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPrompt(q)
+                      handleQuery(q)
+                    }}
+                    disabled={busy}
+                  >
+                    <span className="athena-prompt-index">{String(idx + 1).padStart(2, '0')}</span>
+                    <span className="athena-prompt-text">{q}</span>
+                    <ChevronRight size={14} className="athena-prompt-arrow" />
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </div>
+
+          <form
+            className="athena-composer"
+            onSubmit={(e) => {
+              e.preventDefault()
+              handleQuery()
+            }}
+          >
+            <label htmlFor="athena-prompt" className="athena-composer-label">
+              Ask a custom question
+            </label>
+            <div className="athena-composer-row">
+              <input
+                id="athena-prompt"
+                type="text"
+                placeholder="Ask a question about haemophilia competitive signals..."
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
                 disabled={busy}
+              />
+              <button
+                type="submit"
+                className="btn btn-primary athena-submit"
+                disabled={!prompt.trim() || busy}
               >
-                <span className="line-clamp-2 text-left">{q}</span>
-                <ChevronRight size={14} className="shrink-0 ml-1" />
+                {busy ? (
+                  <>
+                    <Loader2 size={13} className="animate-spin" />
+                    <span>{phase === 'streaming' ? 'Streaming' : 'Thinking'}</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Ask Athena</span>
+                    <ArrowUp size={13} />
+                  </>
+                )}
               </button>
-            ))}
-          </div>
+            </div>
+            <p className="athena-composer-note">
+              <ShieldCheck size={11} />
+              <span>Clinical text is scrubbed in memory before any model call.</span>
+            </p>
+          </form>
+        </section>
 
-          <div className="ask-row">
-            <input
-              type="text"
-              placeholder="Ask a question about haemophilia competitive signals..."
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') handleQuery()
-              }}
-            />
-            <GlowingThinkingButton
-              label="Ask Athena"
-              loadingLabel={phase === 'streaming' ? 'Streaming...' : 'Thinking...'}
-              loading={busy}
-              disabled={!prompt.trim() || busy}
-              onClick={() => handleQuery()}
-              width={140}
-              height={42}
-            />
-          </div>
-        </Card>
-
-        <Card className="answer-card flex flex-col justify-between">
+        <section className="athena-panel athena-answer-panel" aria-live="polite">
           {phase === 'thinking' ? (
-            <div className="flex flex-col items-center justify-center min-h-[380px] gap-3 text-center">
-              <div className="flex items-center gap-2 text-[15px] font-semibold text-[var(--foreground)]">
-                <BrainCircuit size={18} className="text-[var(--signal)] animate-pulse" />
-                <span>Athena thinking</span>
-                <span className="inline-flex gap-1 items-center ml-0.5">
-                  <i className="w-1.5 h-1.5 rounded-full bg-[var(--signal)] animate-bounce [animation-delay:-0.3s]" />
-                  <i className="w-1.5 h-1.5 rounded-full bg-[var(--signal)] animate-bounce [animation-delay:-0.15s]" />
-                  <i className="w-1.5 h-1.5 rounded-full bg-[var(--signal)] animate-bounce" />
-                </span>
-              </div>
-              <p className="text-xs text-[var(--muted-foreground)] m-0">
-                Searching vector index and evaluating source grounded evidence...
-              </p>
+            <div className="athena-thinking">
+              <span className="athena-thinking-mark">
+                <Loader2 size={20} className="animate-spin" />
+              </span>
+              <p>Athena is thinking</p>
+              <span>Searching the evidence index and evaluating grounded sources...</span>
             </div>
           ) : error ? (
             <ErrorState message={error.message} onRetry={() => handleQuery()} />
           ) : answer ? (
-            <div className="flex flex-col h-full justify-between">
-              <div>
-                <div className="flex justify-between items-center mb-4">
-                  <div className="flex items-center gap-2">
-                    <BrainCircuit size={16} className="text-[var(--signal)]" />
-                    <span className="text-xs font-bold uppercase tracking-wider">
-                      Athena Grounded Synthesis
-                    </span>
-                  </div>
-                  <Badge tone={degraded ? 'neutral' : 'low'}>{modeLabel(meta, degraded)}</Badge>
+            <div className="athena-result">
+              <header className="athena-result-head">
+                <div className="athena-result-title">
+                  <Sparkles size={13} />
+                  <span>Grounded synthesis</span>
                 </div>
+                <span className="athena-mode">{modeLabel(meta, degraded)}</span>
+              </header>
 
-                <div className="prose text-xs text-[var(--foreground)] leading-relaxed whitespace-pre-wrap">
-                  {sanitizeMarkdownText(answer)}
-                  {phase === 'streaming' && (
-                    <span className="inline-block w-1.5 h-3.5 ml-0.5 align-middle bg-[var(--signal)] animate-pulse" aria-hidden />
-                  )}
-                </div>
+              {prompt && (
+                <p className="athena-result-question">
+                  <span>Question</span>
+                  {prompt}
+                </p>
+              )}
 
-                {streamNotice && (
-                  <p className="mt-3 text-[11px] text-[var(--warning, #b45309)] m-0">{streamNotice}</p>
-                )}
+              <div className="athena-answer-body">
+                {sanitizeMarkdownText(answer)}
+                {phase === 'streaming' && <span className="athena-caret" aria-hidden="true" />}
               </div>
 
+              {streamNotice && <p className="athena-notice">{streamNotice}</p>}
+
               {meta && meta.evidence.length > 0 && (
-                <div className="mt-6 pt-4 border-t border-[var(--border)]">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)] block">
-                      Grounded Evidence Citations ({meta.evidence_count})
+                <div className="athena-citations">
+                  <div className="athena-citations-head">
+                    <span className="athena-citations-title">
+                      <BookOpen size={12} />
+                      <span>Grounded evidence ({meta.evidence_count})</span>
                     </span>
-                    <div className="flex items-center gap-2">
-                      {meta.evidence.some((e) => !e.is_synthetic) && (
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                          {meta.evidence.filter((e) => !e.is_synthetic).length} Live
+                    <div className="athena-citation-flags">
+                      {liveCitations > 0 && (
+                        <span className="athena-flag athena-flag-live">
+                          <i aria-hidden="true" />
+                          {liveCitations} live
                         </span>
                       )}
-                      {meta.evidence.some((e) => e.is_synthetic) && (
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30">
-                          {meta.evidence.filter((e) => e.is_synthetic).length} Test Fixture
+                      {fixtureCitations > 0 && (
+                        <span className="athena-flag athena-flag-fixture">
+                          {fixtureCitations} test fixture
                         </span>
                       )}
                     </div>
                   </div>
-                  <p className="text-[10px] text-[var(--muted-foreground)] m-0 mb-2">
-                    Click any citation to open its source signal page and verify the evidence.
+                  <p className="athena-citations-note">
+                    Open any citation to inspect the source signal and verify the evidence.
                   </p>
-                  <div className="flex flex-col gap-2">
+                  <ul className="athena-citation-list">
                     {meta.evidence.map((ev, idx) => {
                       const detailHref = `/signals/${encodeURIComponent(ev.signal_id)}`
                       const isSynthetic = Boolean(ev.is_synthetic)
                       return (
-                        <div
-                          key={`${ev.signal_id}-${idx}`}
-                          className="p-2.5 rounded-md bg-[var(--surface-secondary)] border border-[var(--border)] text-xs hover:border-[var(--signal)] transition-colors"
-                        >
-                          <div className="flex items-center justify-between mb-1 gap-2">
-                            <div className="flex items-center gap-2 min-w-0 flex-1">
-                              <span
-                                className={`shrink-0 px-1.5 py-0.5 rounded text-[8px] font-bold uppercase tracking-wide border ${
-                                  isSynthetic
-                                    ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
-                                    : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-                                }`}
-                              >
-                                {isSynthetic ? 'Test Fixture' : 'Live'}
-                              </span>
-                              <Link
-                                href={detailHref}
-                                className="min-w-0 flex-1 group"
-                                title="Open source signal page"
-                              >
-                                <strong className="text-[var(--foreground)] truncate max-w-[240px] block group-hover:text-[var(--signal)] transition-colors">
-                                  {sanitizeText(ev.title)}
-                                </strong>
-                              </Link>
-                            </div>
-                            <span className="flex items-center gap-1.5 shrink-0">
-                              <Link
-                                href={detailHref}
-                                className="flex items-center gap-0.5 text-[10px] font-mono text-[var(--signal)] uppercase hover:underline"
-                                title="Open source signal page"
-                              >
+                        <li key={`${ev.signal_id}-${idx}`}>
+                          <div className="athena-citation-meta">
+                            <span
+                              className={`athena-flag ${
+                                isSynthetic ? 'athena-flag-fixture' : 'athena-flag-live'
+                              }`}
+                            >
+                              {isSynthetic && <i aria-hidden="true" />}
+                              {isSynthetic ? 'Test fixture' : 'Live'}
+                            </span>
+                            <Link href={detailHref} className="athena-citation-link">
+                              <strong>{sanitizeText(ev.title)}</strong>
+                            </Link>
+                            <span className="athena-citation-source">
+                              <Link href={detailHref}>
                                 {ev.source_id}
                                 <ExternalLink size={10} />
                               </Link>
@@ -274,36 +292,49 @@ export function AthenaWorkspace() {
                                   href={ev.canonical_url}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="text-[var(--muted-foreground)] hover:text-[var(--signal)] transition-colors"
-                                  title="Open original external source"
+                                  aria-label={`Open original source for ${ev.title}`}
                                 >
                                   <ExternalLink size={11} />
                                 </a>
                               )}
                             </span>
                           </div>
-                          <Link href={detailHref} title="Open source signal page">
-                            <p className="text-[11px] text-[var(--muted-foreground)] line-clamp-2 m-0 hover:text-[var(--foreground)] transition-colors">
-                              {sanitizeText(ev.excerpt)}
-                            </p>
-                          </Link>
-                        </div>
+                          <p className="athena-citation-excerpt">{sanitizeText(ev.excerpt)}</p>
+                        </li>
                       )
                     })}
-                  </div>
+                  </ul>
                 </div>
               )}
             </div>
           ) : (
-            <div className="empty-state">
-              <BrainCircuit size={32} />
-              <p>Athena is ready</p>
-              <span>
-                Select a suggested prompt from the left or enter a custom clinical query to start synthesis.
+            <div className="athena-idle">
+              <span className="athena-idle-mark" aria-hidden="true">
+                <BrainCircuit size={26} />
               </span>
+              <p className="eyebrow">Assistant ready</p>
+              <h3>Athena is ready</h3>
+              <p>
+                Select a suggested prompt or enter a custom clinical query to generate a grounded,
+                cited synthesis.
+              </p>
+              <ul className="athena-idle-facts">
+                <li>
+                  <Layers size={13} />
+                  <span>Retrieval over 384-dimensional indexed evidence</span>
+                </li>
+                <li>
+                  <ShieldCheck size={13} />
+                  <span>PII/PHI scrubbed before inference</span>
+                </li>
+                <li>
+                  <BookOpen size={13} />
+                  <span>Every statement cites source signals</span>
+                </li>
+              </ul>
             </div>
           )}
-        </Card>
+        </section>
       </div>
     </>
   )

@@ -25,6 +25,7 @@ import {
   HelpCircle,
   Layers,
   LayoutDashboard,
+  LogOut,
   ListFilter,
   Menu,
   Moon,
@@ -53,7 +54,6 @@ import { MetaRadarLogo } from '@/components/common/MetaRadarLogo'
 import { DemoOperatorSelector } from '@/components/common/DemoOperatorSelector'
 import { useTheme } from '@/components/theme/ThemeProvider'
 import { useAuth } from '@/context/AuthContext'
-import ProfileCard from '@/components/auth/ProfileCard'
 import { SignalCard } from '@/components/signals/SignalCard'
 import Counter from '@/components/ui/Counter'
 import AnimatedCounter from '@/components/ui/AnimatedCounter'
@@ -319,8 +319,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
             type="button"
             onClick={() => setProfileModalOpen(true)}
             className="user-profile-dock-btn group"
-            title={isCollapsed ? `Profile: ${user?.display_name || currentPersona.name} (${currentPersona.title})` : 'Click to view holographic Profile Card'}
-            aria-label="View Profile Card"
+            title={isCollapsed ? `Account: ${user?.display_name || currentPersona.name} (${currentPersona.title})` : 'View account'}
+            aria-label="View account"
           >
             <div className="user-profile-avatar-wrap">
               <div className="avatar-dot-ring">
@@ -583,42 +583,61 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </footer>
       </div>
 
-      {/* 3D Holographic Animated Profile Card Modal */}
+      {/* Account dialog */}
       {profileModalOpen && (
-        <div 
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-fadeIn select-none"
-          onClick={() => setProfileModalOpen(false)}
-        >
-          <div 
-            className="relative flex flex-col items-center justify-center animate-scaleUp"
+        <div className="account-backdrop" onClick={() => setProfileModalOpen(false)}>
+          <div
+            className="account-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="account-title"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               onClick={() => setProfileModalOpen(false)}
-              className="absolute -top-11 right-0 sm:-right-8 text-white/80 hover:text-white p-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all cursor-pointer z-30"
-              aria-label="Close profile modal"
+              className="account-close"
+              aria-label="Close account dialog"
             >
-              <X size={20} />
+              <X size={16} />
             </button>
-
-            <ProfileCard
-              name={user?.display_name || currentPersona.name}
-              title={currentPersona.title}
-              handle={currentPersona.handle}
-              email={user?.email || currentPersona.email || `${currentPersona.handle}@metaradar.demo`}
-              roleId={role}
-              status="Online & Verified"
-              contactText="Sign Out"
-              onContactClick={() => {
-                setProfileModalOpen(false)
-                logout()
-              }}
-            />
-            
-            <p className="text-white/60 text-xs mt-3 font-mono text-center">
-              Move cursor over card for 3D holographic tilt • Click outside to close
-            </p>
+            <p className="eyebrow">Signed in</p>
+            <h2 id="account-title">{user?.display_name || currentPersona.name}</h2>
+            <p className="account-role">{currentPersona.title}</p>
+            <dl className="account-kv">
+              <div>
+                <dt>Email</dt>
+                <dd>{user?.email || currentPersona.email}</dd>
+              </div>
+              <div>
+                <dt>Handle</dt>
+                <dd>@{currentPersona.handle}</dd>
+              </div>
+              <div>
+                <dt>Role scope</dt>
+                <dd>{role}</dd>
+              </div>
+              <div>
+                <dt>Session</dt>
+                <dd className="is-ok">Active · Verified</dd>
+              </div>
+            </dl>
+            <div className="account-actions">
+              <button type="button" className="btn" onClick={() => setProfileModalOpen(false)}>
+                Close
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger"
+                onClick={() => {
+                  setProfileModalOpen(false)
+                  logout()
+                }}
+              >
+                <LogOut size={13} />
+                <span>Sign out</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
