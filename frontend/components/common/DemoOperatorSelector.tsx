@@ -125,7 +125,7 @@ export function DemoOperatorSelector() {
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-[var(--surface-secondary)] text-[var(--foreground)] border border-[var(--border)] hover:border-[var(--primary)]/50 transition-colors shadow-xs"
-        title="Demo Reviewer Persona — used for workflow demonstration"
+        title="Demo Reviewer Persona for workflow demonstration"
         aria-label="Select Demo Reviewer Role"
       >
         <span className="inline-flex items-center gap-1 text-[var(--warning)]">

@@ -13,7 +13,7 @@ const plusJakarta = Plus_Jakarta_Sans({
 })
 
 export const metadata: Metadata = {
-  title: 'MetaRadar — Decision Intelligence',
+  title: 'MetaRadar | Decision Intelligence',
   description: 'A real-time decision intelligence workspace for the haemophilia landscape.',
   icons: {
     icon: '/icon.svg',

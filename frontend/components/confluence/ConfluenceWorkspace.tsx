@@ -150,7 +150,9 @@ export function ConfluenceWorkspace() {
                   <div className="flex items-center gap-2 mb-1">
                     <Badge tone="high">{item.confluence_type || 'Confirmed'} Confluence</Badge>
                     <span className="text-xs font-mono text-[var(--muted-foreground)]">
-                      {item.independent_sources_count ?? item.signal_count} Distinct Sources Converged
+                      {(item.independent_sources_count ?? item.signal_count) === 1
+                        ? '1 Distinct Source Converged'
+                        : `${item.independent_sources_count ?? item.signal_count} Distinct Sources Converged`}
                     </span>
                   </div>
                   <h3 className="text-base font-semibold text-[var(--foreground)] m-0">

@@ -223,7 +223,7 @@ export function DevelopmentsWorkspace() {
               <Search size={13} />
               <input
                 type="text"
-                placeholder="Search asset, sponsor, mechanism, or indication"
+                placeholder="Search programs or sponsors"
                 aria-label="Search programs"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}

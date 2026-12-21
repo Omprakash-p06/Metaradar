@@ -110,7 +110,7 @@ export function FunctionsWorkspace() {
                 >
                   <div className="text-[9px] text-[var(--muted-foreground)] uppercase font-semibold">Avg Relevance</div>
                   <div className="text-xs font-semibold mt-0.5" style={{ color: 'var(--signal)' }}>
-                    {role.average_relevance ? `★ ${role.average_relevance.toFixed(1)} / 5.0` : '—'}
+                    {role.average_relevance ? `★ ${role.average_relevance.toFixed(1)} / 5.0` : 'No ratings'}
                   </div>
                 </div>
                 <div
@@ -119,7 +119,7 @@ export function FunctionsWorkspace() {
                 >
                   <div className="text-[9px] text-[var(--muted-foreground)] uppercase font-semibold">Feedback Count</div>
                   <div className="text-xs font-semibold text-[var(--foreground)] mt-0.5">
-                    {role.total_feedback_count} reviews
+                    {role.total_feedback_count} {role.total_feedback_count === 1 ? 'review' : 'reviews'}
                   </div>
                 </div>
               </div>

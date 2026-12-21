@@ -1206,7 +1206,7 @@ export function DashboardPage() {
         <span className="briefing-dot" />
         <span className="briefing-label">Today&apos;s briefing</span>
         <p>
-          Monitoring <strong>8 sources</strong>, <strong>{overviewData.confluences_detected ?? 0} multi-source confluences</strong> validated,
+          Monitoring <strong>{overviewData.health?.sourceCount ?? 8} sources</strong>, <strong>{overviewData.confluences_detected ?? 0} multi-source confluences</strong> validated,
           and <strong>{criticalSignalsCount} high-urgency signals</strong> requiring functional attention.
         </p>
       </div>
@@ -1233,7 +1233,7 @@ export function DashboardPage() {
         <KPI
           label="Live Sources"
           value={overviewData.health?.sourceCount ?? 8}
-          change="8 Connected"
+          change="Connected"
         />
       </div>
 
@@ -1462,7 +1462,7 @@ export function ConfluencePage() {
               ? items
                   .map((c) => c.confluence_type)
                   .sort((a, b) => items.filter((c) => c.confluence_type === b).length - items.filter((c) => c.confluence_type === a).length)[0]
-              : '—'
+              : 'None'
           }
           change="Across clusters"
         />
@@ -2012,24 +2012,18 @@ export function LifecyclePage() {
       <div className="mb-4 flex flex-col gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)] p-3.5">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           {/* View Mode Toggle */}
-          <div className="inline-flex rounded-lg border border-[var(--border)] p-0.5 bg-[var(--surface)] text-xs font-semibold shrink-0">
+          <div className="seg-tabs" role="group" aria-label="Lifecycle view mode">
             <button
+              type="button"
+              aria-pressed={viewMode === 'stepper'}
               onClick={() => setViewMode('stepper')}
-              className={`px-3 py-1.5 rounded-md transition-all ${
-                viewMode === 'stepper'
-                  ? 'bg-[var(--signal)] text-[#062d30] font-bold shadow-xs'
-                  : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
-              }`}
             >
               Asset Steppers
             </button>
             <button
+              type="button"
+              aria-pressed={viewMode === 'chronological'}
               onClick={() => setViewMode('chronological')}
-              className={`px-3 py-1.5 rounded-md transition-all ${
-                viewMode === 'chronological'
-                  ? 'bg-[var(--signal)] text-[#062d30] font-bold shadow-xs'
-                  : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
-              }`}
             >
               Master Chronology
             </button>
@@ -2097,7 +2091,7 @@ export function LifecyclePage() {
         <div className="degraded-banner" role="status" style={{ marginBottom: 14, borderRadius: 8 }}>
           <AlertTriangle size={15} />
           <span>
-            Live lifecycle API returned no events{error ? ` (${error.message})` : ''} — showing seeded reference
+            Live lifecycle API returned no events{error ? ` (${error.message})` : ''}. Showing seeded reference
             milestones. Dates and stages below are reference data, not live records.
           </span>
           <button
@@ -2170,7 +2164,7 @@ export function LifecyclePage() {
 
                       <div className="stepper-body" style={{ marginTop: 12 }}>
                         <p className="eyebrow" style={{ marginBottom: 2 }}>
-                          {selectedStage.label} — {selectedStage.detail}
+                          {selectedStage.label}: {selectedStage.detail}
                         </p>
                         {selectedEvents.length > 0 ? (
                           <div className="timeline-track" style={{ marginTop: 8 }}>
@@ -2194,7 +2188,7 @@ export function LifecyclePage() {
                           </div>
                         ) : selectedIndex < summary.currentIndex ? (
                           <p className="text-xs text-[var(--muted-foreground)] m-0">
-                            Passed on the way to {currentStage.label} — no milestone was recorded at
+                            Passed on the way to {currentStage.label}. No milestone was recorded at
                             this stage.
                           </p>
                         ) : (
@@ -3138,7 +3132,7 @@ export function SignalDrawer({
                 <strong>{source.name}</strong>
                 <small>{source.type}</small>
               </span>
-              <Badge>{source.credibility != null ? `${source.credibility}%` : '—'}</Badge>
+              <Badge>{source.credibility != null ? `${source.credibility}%` : 'n/a'}</Badge>
             </div>
           ))
         ) : (
