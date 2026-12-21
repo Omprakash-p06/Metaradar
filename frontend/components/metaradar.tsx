@@ -475,19 +475,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <Menu size={20} />
             </button>
             <div className="flex items-center gap-2.5">
-              <div className="p-1 rounded-lg bg-[var(--surface-secondary)] border border-[var(--border)] shadow-sm">
-                <MetaRadarLogo size={26} />
-              </div>
+              <MetaRadarLogo size={28} />
               <span className="topbar-brand-title">
                 MetaRadar
               </span>
-              <span className="badge badge-critical text-[9px] py-0.5 px-2 font-mono font-bold hidden sm:inline-flex">
-                HAEMOPHILIA
+              <span className="badge badge-critical hidden sm:inline-flex">
+                Haemophilia
               </span>
             </div>
             <div className="h-4 w-[1px] bg-[var(--border)] hidden lg:block mx-1" />
             <div className="hidden lg:flex items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
-              <span className="font-semibold text-[var(--foreground)]">
+              <span className="font-medium text-[var(--foreground)]">
                 {currentSectionLabel}
               </span>
             </div>
@@ -496,7 +494,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <div className="top-actions">
             <SpecularButton
               size="default"
-              radius={8}
+              radius={5}
               intensity={1.2}
               shineSize={14}
               shineFade={45}
@@ -504,23 +502,26 @@ export function Shell({ children }: { children: React.ReactNode }) {
               speed={0.4}
               followMouse
               proximity={220}
+              baseColor="var(--primary)"
+              lineColor="var(--primary)"
+              textColor="var(--primary-foreground)"
               loading={ingesting}
               autoAnimate={ingesting}
               onClick={handleManualIngest}
               disabled={ingesting}
               title="Manually trigger live public data ingestion and pipeline run"
               aria-label="Ingest data now"
-              className="h-8 shadow-sm cursor-pointer"
+              className="h-8 cursor-pointer"
             >
               {ingesting ? (
                 <>
-                  <RefreshCw size={13} className="animate-spin text-[var(--primary)]" />
-                  <span className="hidden sm:inline font-semibold">Ingesting...</span>
+                  <RefreshCw size={13} className="animate-spin" />
+                  <span className="hidden sm:inline font-medium">Ingesting...</span>
                 </>
               ) : (
                 <>
-                  <Zap size={13} className="text-amber-400" />
-                  <span className="hidden sm:inline font-semibold">Ingest Data</span>
+                  <Zap size={13} />
+                  <span className="hidden sm:inline font-medium">Ingest data</span>
                 </>
               )}
             </SpecularButton>
