@@ -37,7 +37,7 @@ The platform is purpose-built as an **Autonomous Rare Disease Competitive Intell
 | Deliverable | Location & Description |
 |---|---|
 | **1. Master Presentation Deck** | [`pitch/PITCH.md`](pitch/PITCH.md) — Master 7-Slide presentation deck and Q1–Q10 technical defense guide covering Project Overview, Problem & Innovation, Solution Summary, Technical Implementation, Verification Metrics, Roadmap, and Business Impact. |
-| **2. Interactive Prototype / Demo** | **Live Hosted Application:** [https://mtradar-app.netlify.app/](https://mtradar-app.netlify.app/) (Netlify + Render + Supabase + Gemini 2.5 Flash). Full-stack local alternative running at `http://localhost:3000` with 13 specialized workspace views, 3D holographic persona switcher, live 8-source ingestion, Athena AI Copilot with streaming citations, and Executive Sign-Off Queue. |
+| **2. Interactive Prototype / Demo** | **Live Hosted Application:** [https://mtradar-app.netlify.app/](https://mtradar-app.netlify.app/) (Netlify + Render + Supabase + Gemini 2.5 Flash). Full-stack local alternative running at `http://localhost:3000` with 13 specialized workspace views, stakeholder persona switcher, live 8-source ingestion, Athena AI Copilot with streaming citations, and Executive Sign-Off Queue. |
 | **3. Visual Architecture Diagrams** | Ultra-HD Vector SVGs & PNGs in [`pitch/`](pitch/): [System Architecture](pitch/architecture.svg), [Data Flow](pitch/dataflow.svg), and [Decision Governance Flow](pitch/responsibility_flow.svg). |
 | **4. Domain Knowledge Layer** | Curated haemophilia ontology covering 12 modalities, canonical competitor assets, and 19 Red-Team evidence checks in [`config/haemophilia.yaml`](config/haemophilia.yaml). |
 | **5. Deep Technical Documentation** | Comprehensive architecture specifications, design documents, and engineering standards in [`docs/`](docs/). |
@@ -54,7 +54,7 @@ The platform is purpose-built as an **Autonomous Rare Disease Competitive Intell
 | **Ask Athena — Grounded Semantic Q&A** | ![Ask Athena Copilot](docs/screenshots/08_athena.png) |
 | **Multi-Source Confluence Alerts (48h Window)** | ![Confluence Alerts](docs/screenshots/05_confluence.png) |
 | **Red-Team Adversarial Contradictions** | ![Red-Team Contradictions](docs/screenshots/06_red_team.png) |
-| **7-Stage Asset Lifecycle Timelines** | ![Lifecycle Timelines](docs/screenshots/07_lifecycles.png) |
+| **8-Stage Asset Lifecycle Timelines** | ![Lifecycle Timelines](docs/screenshots/07_lifecycles.png) |
 | **Autonomous Sources & Connector Telemetry** | ![Sources and Connectors](docs/screenshots/09_sources.png) |
 | **Persona Authentication Portal** | ![Login Portal](docs/screenshots/01_login.png) |
 

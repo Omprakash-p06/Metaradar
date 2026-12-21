@@ -398,7 +398,7 @@ export function SignalDetailWorkspace({
                 type="button"
                 disabled={reviewLoading}
                 onClick={() => handleReviewAction('IN_REVIEW', undefined, 'Acknowledged by destination reviewer')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition-opacity disabled:opacity-50 shadow-xs"
+                className="btn btn-primary"
               >
                 {reviewLoading ? <RefreshCw size={13} className="animate-spin" /> : <Eye size={13} />}
                 <span>Acknowledge & Start Review</span>
@@ -411,7 +411,7 @@ export function SignalDetailWorkspace({
                   type="button"
                   disabled={reviewLoading}
                   onClick={() => handleReviewAction('REVIEWED', 'APPROVED', 'Validated against clinical and regulatory baseline')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-[var(--success)] text-white hover:opacity-90 transition-opacity disabled:opacity-50 shadow-xs"
+                  className="btn btn-primary"
                 >
                   {reviewLoading ? <RefreshCw size={13} className="animate-spin" /> : <ThumbsUp size={13} />}
                   <span>Approve Signal</span>
@@ -421,7 +421,7 @@ export function SignalDetailWorkspace({
                   type="button"
                   disabled={reviewLoading}
                   onClick={() => setInlineActionType(inlineActionType === 'REJECT' ? null : 'REJECT')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-[var(--surface-secondary)] text-[var(--danger)] border border-[var(--danger)]/30 hover:bg-[var(--danger)]/10 transition-colors disabled:opacity-50"
+                  className="btn btn-danger-outline"
                 >
                   <ThumbsDown size={13} />
                   <span>Reject / Contest</span>
@@ -431,7 +431,7 @@ export function SignalDetailWorkspace({
                   type="button"
                   disabled={reviewLoading}
                   onClick={() => setInlineActionType(inlineActionType === 'EVIDENCE' ? null : 'EVIDENCE')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-[var(--surface-secondary)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--surface-secondary)]/80 transition-colors disabled:opacity-50"
+                  className="btn"
                 >
                   <FileCheck size={13} />
                   <span>Request Additional Evidence</span>
@@ -444,7 +444,7 @@ export function SignalDetailWorkspace({
                 type="button"
                 disabled={reviewLoading}
                 onClick={() => setInlineActionType(inlineActionType === 'ACTION' ? null : 'ACTION')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition-opacity disabled:opacity-50 shadow-xs"
+                className="btn btn-primary"
               >
                 <Zap size={13} />
                 <span>Execute & Record Action</span>
@@ -456,7 +456,7 @@ export function SignalDetailWorkspace({
                 type="button"
                 disabled={reviewLoading}
                 onClick={() => handleReviewAction('DISMISSED', 'DISMISSED', 'Dismissed by stakeholder')}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-secondary)] transition-colors ml-auto"
+                className="btn btn-ghost ml-auto"
               >
                 <XCircle size={13} />
                 <span>Dismiss</span>
@@ -485,7 +485,7 @@ export function SignalDetailWorkspace({
                     : 'Describe operational follow-up (e.g. updated ICER dossier, briefed commercial lead)...'
                 }
                 rows={2}
-                className="w-full px-3 py-2 text-xs rounded-md bg-[var(--surface)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] resize-none"
+                className="w-full px-3 py-2 text-xs rounded-md bg-[var(--surface)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:border-[var(--primary)] resize-none"
               />
               <div className="flex items-center justify-end gap-2">
                 <button
@@ -620,7 +620,7 @@ export function SignalDetailWorkspace({
                     {' '}on {ingestedAt}. The excerpt above reflects the authoritative record as retrieved from the upstream feed.
                     {isSynthetic && (
                       <span className="ml-1 text-[var(--warning)]">
-                        (Synthetic demo signal — URLs are illustrative.)
+                        (Synthetic demo signal; URLs are illustrative.)
                       </span>
                     )}
                   </p>
@@ -631,14 +631,14 @@ export function SignalDetailWorkspace({
                   <details className="group">
                     <summary className="cursor-pointer list-none flex items-center gap-1.5 text-[11px] font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors select-none">
                       <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-sm border border-[var(--border)] text-[8px] group-open:rotate-90 transition-transform">▶</span>
-                      Verification alternatives — if primary link is unavailable
+                      Verification alternatives if primary link is unavailable
                     </summary>
                     <div className="mt-2 pl-5 flex flex-col gap-1.5">
                       {pmidUrl && (
                         <a href={pmidUrl} target="_blank" rel="noopener noreferrer"
                           className="inline-flex items-center gap-1.5 text-[11px] text-[var(--foreground)] hover:text-[var(--primary)] hover:underline transition-colors">
                           <BookOpen size={12} className="text-[var(--success)] shrink-0" />
-                          <span>PubMed abstract — PMID {signal.pmid} (permanent identifier)</span>
+                          <span>PubMed abstract: PMID {signal.pmid} (permanent identifier)</span>
                           <ExternalLink size={11} className="opacity-50" />
                         </a>
                       )}
@@ -646,7 +646,7 @@ export function SignalDetailWorkspace({
                         <a href={nctUrl} target="_blank" rel="noopener noreferrer"
                           className="inline-flex items-center gap-1.5 text-[11px] text-[var(--foreground)] hover:text-[var(--primary)] hover:underline transition-colors">
                           <FlaskConical size={12} className="text-[var(--primary)] shrink-0" />
-                          <span>ClinicalTrials.gov — {signal.nct_id} (official registry)</span>
+                          <span>ClinicalTrials.gov: {signal.nct_id} (official registry)</span>
                           <ExternalLink size={11} className="opacity-50" />
                         </a>
                       )}
@@ -670,7 +670,7 @@ export function SignalDetailWorkspace({
                         <a href={scholarUrl} target="_blank" rel="noopener noreferrer"
                           className="inline-flex items-center gap-1.5 text-[11px] text-[var(--foreground)] hover:text-[var(--primary)] hover:underline transition-colors">
                           <Layers size={12} className="text-[var(--muted-foreground)] shrink-0" />
-                          <span>Google Scholar — find citing literature</span>
+                          <span>Google Scholar: find citing literature</span>
                           <ExternalLink size={11} className="opacity-50" />
                         </a>
                       )}
@@ -1052,7 +1052,7 @@ export function SignalDetailWorkspace({
             value={athenaQuery}
             onChange={(e) => setAthenaQuery(e.target.value)}
             placeholder={`e.g. "What are the regulatory approval risks for ${signal.disease || 'this asset'}?"`}
-            className="flex-1 px-3 py-2 text-xs rounded-md bg-[var(--surface-secondary)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)]"
+            className="flex-1 px-3 py-2 text-xs rounded-md bg-[var(--surface-secondary)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:border-[var(--primary)]"
           />
           <GlowingThinkingButton
             type="submit"

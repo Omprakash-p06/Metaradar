@@ -1,20 +1,20 @@
 <svg width="180" height="180" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <linearGradient id="bgDark" x1="0" y1="0" x2="180" y2="180" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0e1726"/>
-      <stop offset="100%" stop-color="#030712"/>
+      <stop offset="0%" stop-color="#0b1d22"/>
+      <stop offset="100%" stop-color="#061216"/>
     </linearGradient>
     <linearGradient id="crossDark" x1="50" y1="50" x2="130" y2="130" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#ff3b60"/>
-      <stop offset="100%" stop-color="#e11d48"/>
+      <stop offset="0%" stop-color="#5eead4"/>
+      <stop offset="100%" stop-color="#0b5f66"/>
     </linearGradient>
     <linearGradient id="sweepDark" x1="90" y1="90" x2="155" y2="35" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#ff3b60" stop-opacity="0.35"/>
-      <stop offset="100%" stop-color="#ff3b60" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#5eead4" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#5eead4" stop-opacity="0"/>
     </linearGradient>
     <radialGradient id="glowDark" cx="90" cy="90" r="70" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#e11d48" stop-opacity="0.3"/>
-      <stop offset="100%" stop-color="#e11d48" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#0b5f66" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#0b5f66" stop-opacity="0"/>
     </radialGradient>
   </defs>
 

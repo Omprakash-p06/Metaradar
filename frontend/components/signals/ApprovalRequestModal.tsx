@@ -201,7 +201,7 @@ export function ApprovalRequestModal({
               rows={4}
               placeholder="Provide context on why this signal requires executive sign-off (e.g. competitor Phase III trial hold, unexpected AE signal, regulatory submission acceleration)..."
               required
-              className="w-full px-3.5 py-2.5 rounded-lg bg-[var(--surface-secondary)] border border-[var(--border)] text-[var(--foreground)] placeholder-[var(--muted-foreground)] text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500/80 transition-all resize-none font-sans"
+              className="w-full px-3.5 py-2.5 rounded-lg bg-[var(--surface-secondary)] border border-[var(--border)] text-[var(--foreground)] placeholder-[var(--muted-foreground)] text-xs sm:text-sm focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500/80 transition-all resize-none font-sans"
             />
           </div>
 

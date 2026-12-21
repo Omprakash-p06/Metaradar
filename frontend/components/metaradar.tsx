@@ -25,6 +25,7 @@ import {
   HelpCircle,
   Layers,
   LayoutDashboard,
+  LogOut,
   ListFilter,
   Menu,
   Moon,
@@ -53,13 +54,18 @@ import { MetaRadarLogo } from '@/components/common/MetaRadarLogo'
 import { DemoOperatorSelector } from '@/components/common/DemoOperatorSelector'
 import { useTheme } from '@/components/theme/ThemeProvider'
 import { useAuth } from '@/context/AuthContext'
-import ProfileCard from '@/components/auth/ProfileCard'
 import { SignalCard } from '@/components/signals/SignalCard'
 import Counter from '@/components/ui/Counter'
 import AnimatedCounter from '@/components/ui/AnimatedCounter'
 import { GlowingThinkingButton } from '@/components/ui/GlowingThinkingButton'
 import Stepper, { Step } from '@/components/ui/Stepper'
-import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { LifecycleStageTrack } from '@/components/lifecycles/LifecycleStageTrack'
+import {
+  LIFECYCLE_STAGES,
+  classifyStage,
+  formatStageDate,
+  summariseLifecycle,
+} from '@/lib/lifecycle'
 import {
   askAthena,
   getAthenaSuggestedQuestions,
@@ -312,8 +318,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
             type="button"
             onClick={() => setProfileModalOpen(true)}
             className="user-profile-dock-btn group"
-            title={isCollapsed ? `Profile: ${user?.display_name || currentPersona.name} (${currentPersona.title})` : 'Click to view holographic Profile Card'}
-            aria-label="View Profile Card"
+            title={isCollapsed ? `Account: ${user?.display_name || currentPersona.name} (${currentPersona.title})` : 'View account'}
+            aria-label="View account"
           >
             <div className="user-profile-avatar-wrap">
               <div className="avatar-dot-ring">
@@ -468,19 +474,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <Menu size={20} />
             </button>
             <div className="flex items-center gap-2.5">
-              <div className="p-1 rounded-lg bg-[var(--surface-secondary)] border border-[var(--border)] shadow-sm">
-                <MetaRadarLogo size={26} />
-              </div>
+              <MetaRadarLogo size={28} />
               <span className="topbar-brand-title">
                 MetaRadar
               </span>
-              <span className="badge badge-critical text-[9px] py-0.5 px-2 font-mono font-bold hidden sm:inline-flex">
-                HAEMOPHILIA
+              <span className="badge badge-neutral hidden sm:inline-flex">
+                Haemophilia
               </span>
             </div>
             <div className="h-4 w-[1px] bg-[var(--border)] hidden lg:block mx-1" />
             <div className="hidden lg:flex items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
-              <span className="font-semibold text-[var(--foreground)]">
+              <span className="font-medium text-[var(--foreground)]">
                 {currentSectionLabel}
               </span>
             </div>
@@ -489,7 +493,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <div className="top-actions">
             <SpecularButton
               size="default"
-              radius={8}
+              radius={5}
               intensity={1.2}
               shineSize={14}
               shineFade={45}
@@ -497,23 +501,26 @@ export function Shell({ children }: { children: React.ReactNode }) {
               speed={0.4}
               followMouse
               proximity={220}
+              baseColor="var(--primary)"
+              lineColor="var(--primary)"
+              textColor="var(--primary-foreground)"
               loading={ingesting}
               autoAnimate={ingesting}
               onClick={handleManualIngest}
               disabled={ingesting}
               title="Manually trigger live public data ingestion and pipeline run"
               aria-label="Ingest data now"
-              className="h-8 shadow-sm cursor-pointer"
+              className="h-8 cursor-pointer"
             >
               {ingesting ? (
                 <>
-                  <RefreshCw size={13} className="animate-spin text-[var(--primary)]" />
-                  <span className="hidden sm:inline font-semibold">Ingesting...</span>
+                  <RefreshCw size={13} className="animate-spin" />
+                  <span className="hidden sm:inline font-medium">Ingesting...</span>
                 </>
               ) : (
                 <>
-                  <Zap size={13} className="text-amber-400" />
-                  <span className="hidden sm:inline font-semibold">Ingest Data</span>
+                  <Zap size={13} />
+                  <span className="hidden sm:inline font-medium">Ingest data</span>
                 </>
               )}
             </SpecularButton>
@@ -575,42 +582,61 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </footer>
       </div>
 
-      {/* 3D Holographic Animated Profile Card Modal */}
+      {/* Account dialog */}
       {profileModalOpen && (
-        <div 
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-fadeIn select-none"
-          onClick={() => setProfileModalOpen(false)}
-        >
-          <div 
-            className="relative flex flex-col items-center justify-center animate-scaleUp"
+        <div className="account-backdrop" onClick={() => setProfileModalOpen(false)}>
+          <div
+            className="account-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="account-title"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               onClick={() => setProfileModalOpen(false)}
-              className="absolute -top-11 right-0 sm:-right-8 text-white/80 hover:text-white p-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all cursor-pointer z-30"
-              aria-label="Close profile modal"
+              className="account-close"
+              aria-label="Close account dialog"
             >
-              <X size={20} />
+              <X size={16} />
             </button>
-
-            <ProfileCard
-              name={user?.display_name || currentPersona.name}
-              title={currentPersona.title}
-              handle={currentPersona.handle}
-              email={user?.email || currentPersona.email || `${currentPersona.handle}@metaradar.demo`}
-              roleId={role}
-              status="Online & Verified"
-              contactText="Sign Out"
-              onContactClick={() => {
-                setProfileModalOpen(false)
-                logout()
-              }}
-            />
-            
-            <p className="text-white/60 text-xs mt-3 font-mono text-center">
-              Move cursor over card for 3D holographic tilt • Click outside to close
-            </p>
+            <p className="eyebrow">Signed in</p>
+            <h2 id="account-title">{user?.display_name || currentPersona.name}</h2>
+            <p className="account-role">{currentPersona.title}</p>
+            <dl className="account-kv">
+              <div>
+                <dt>Email</dt>
+                <dd>{user?.email || currentPersona.email}</dd>
+              </div>
+              <div>
+                <dt>Handle</dt>
+                <dd>@{currentPersona.handle}</dd>
+              </div>
+              <div>
+                <dt>Role scope</dt>
+                <dd>{role}</dd>
+              </div>
+              <div>
+                <dt>Session</dt>
+                <dd className="is-ok">Active · Verified</dd>
+              </div>
+            </dl>
+            <div className="account-actions">
+              <button type="button" className="btn" onClick={() => setProfileModalOpen(false)}>
+                Close
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger"
+                onClick={() => {
+                  setProfileModalOpen(false)
+                  logout()
+                }}
+              >
+                <LogOut size={13} />
+                <span>Sign out</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -757,21 +783,15 @@ function KPI({
 }) {
   const isNumeric = typeof value === 'number'
 
+  const valueText = isNumeric ? '' : String(value)
   return (
     <Card className="kpi">
       <p className="eyebrow">{label}</p>
       <div className="kpi-value">
-        <strong className="kpi-number">
+        <strong className={`kpi-number${valueText.length > 12 ? ' kpi-value-text' : ''}`}>
           {isNumeric ? <AnimatedCounter value={value} duration={850} /> : value}
         </strong>
         <span className={`kpi-change ${accent ?? 'positive'}`}>{change}</span>
-      </div>
-      <div className="micro-bars">
-        <i />
-        <i />
-        <i />
-        <i />
-        <i />
       </div>
     </Card>
   )
@@ -818,56 +838,6 @@ export function SignalRow({
       </div>
       <ChevronRight size={17} className="muted" />
     </button>
-  )
-}
-
-function TrendChart({ data }: { data: DashboardOverview['trends'] }) {
-  return (
-    <div className="chart-wrap">
-      <ResponsiveContainer width="100%" height={220}>
-        <AreaChart
-          data={data}
-          margin={{ left: -22, right: 8, top: 10, bottom: 0 }}
-        >
-          <defs>
-            <linearGradient id="trend" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--signal)" stopOpacity={0.35} />
-              <stop offset="100%" stopColor="var(--signal)" stopOpacity={0} />
-            </linearGradient>
-          </defs>
-          <XAxis
-            dataKey="label"
-            axisLine={false}
-            tickLine={false}
-            tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
-          />
-          <YAxis hide domain={[0, 100]} />
-          <Tooltip
-            contentStyle={{
-              background: 'var(--panel)',
-              border: '1px solid var(--border)',
-              borderRadius: 10,
-              color: 'var(--foreground)',
-            }}
-          />
-          <Area
-            type="monotone"
-            dataKey="baseline"
-            stroke="var(--muted-foreground)"
-            strokeDasharray="4 4"
-            fill="none"
-            strokeWidth={1.5}
-          />
-          <Area
-            type="monotone"
-            dataKey="value"
-            stroke="var(--signal)"
-            fill="url(#trend)"
-            strokeWidth={2.5}
-          />
-        </AreaChart>
-      </ResponsiveContainer>
-    </div>
   )
 }
 
@@ -1163,73 +1133,35 @@ export function DashboardPage() {
 
       {/* Leadership Cross-Functional Pending Approvals Alert Banner */}
       {(role === 'LEADERSHIP' || role === 'ADMIN') && pendingApprovals.length > 0 && (
-        <div className="mb-6 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 animate-in fade-in">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-lg bg-amber-500/20 text-amber-400 border border-amber-500/30 shrink-0">
-              <ShieldAlert className="w-5 h-5" />
-            </div>
+        <div className="notice-banner" role="status">
+          <div className="notice-banner-copy">
+            <ShieldAlert size={16} />
             <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm font-bold text-slate-100 m-0">
-                  {pendingApprovals.length} Cross-Functional Escalation{pendingApprovals.length > 1 ? 's' : ''} Awaiting Executive Steer
-                </h3>
-                <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold font-mono border border-amber-500/30">
-                  ACTION REQUIRED
-                </span>
-              </div>
-              <p className="text-xs text-slate-300 m-0 mt-0.5">
-                Teams require executive review and approval for prioritized signal actions.
-              </p>
+              <strong>
+                {pendingApprovals.length} cross-functional escalation{pendingApprovals.length > 1 ? 's' : ''} awaiting executive steer
+              </strong>
+              <span>Teams require executive review and approval for prioritized signal actions.</span>
             </div>
           </div>
-          <Link
-            href="/functions"
-            className="shrink-0 px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition-all shadow-md flex items-center gap-1.5"
-          >
-            <span>Review Approvals Queue</span>
-            <ChevronRight className="w-3.5 h-3.5" />
+          <Link href="/functions" className="notice-banner-link">
+            <span>Review approvals queue</span>
+            <ChevronRight size={14} />
           </Link>
         </div>
       )}
 
-      {/* Daily Executive Intelligence Briefing Hero Card (REQ-P10-09) */}
-      <div className="mb-3.5 rounded-xl border border-[var(--primary)]/25 bg-[var(--primary)]/5 p-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="flex h-2 w-2 rounded-full bg-[var(--primary)] animate-pulse" />
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--primary)]">
-                Today's Executive Intelligence Summary
-              </span>
-            </div>
-            <p className="text-xs text-[var(--foreground)] m-0 leading-relaxed">
-              MetaRadar continuously monitors <strong>8 authoritative & discovery sources</strong>, validated <strong>{overviewData.confluences_detected ?? 0} multi-source confluences</strong>, and flagged <strong>{criticalSignalsCount} high-urgency signals</strong> requiring functional attention.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-center">
-              <div className="text-sm font-bold font-mono text-[var(--foreground)]">{totalSignals}</div>
-              <div className="text-[9px] uppercase tracking-wider text-[var(--muted-foreground)]">Total Signals</div>
-            </div>
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-center">
-              <div className="text-sm font-bold font-mono text-[var(--priority-critical)]">{criticalSignalsCount}</div>
-              <div className="text-[9px] uppercase tracking-wider text-[var(--muted-foreground)]">High Priority</div>
-            </div>
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-center">
-              <div className="text-sm font-bold font-mono text-[var(--warning)]">{reviewSignalsCount}</div>
-              <div className="text-[9px] uppercase tracking-wider text-[var(--muted-foreground)]">Needs Review</div>
-            </div>
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-center">
-              <div className="text-sm font-bold font-mono text-[var(--accent)]">{leadershipSignalsCount}</div>
-              <div className="text-[9px] uppercase tracking-wider text-[var(--muted-foreground)]">Leadership</div>
-            </div>
-          </div>
-        </div>
+      {/* Daily Executive Intelligence Briefing line */}
+      <div className="briefing-strip">
+        <span className="briefing-dot" />
+        <span className="briefing-label">Today&apos;s briefing</span>
+        <p>
+          Monitoring <strong>{overviewData.health?.sourceCount ?? 8} sources</strong>, <strong>{overviewData.confluences_detected ?? 0} multi-source confluences</strong> validated,
+          and <strong>{criticalSignalsCount} high-urgency signals</strong> requiring functional attention.
+        </p>
       </div>
 
       {/* 1. Decision Context KPIs */}
-      <div className="kpi-grid mb-4">
+      <div className="kpi-grid">
         <KPI
           label="Active Signals"
           value={overviewData.active_signals ?? totalSignals}
@@ -1250,74 +1182,37 @@ export function DashboardPage() {
         <KPI
           label="Live Sources"
           value={overviewData.health?.sourceCount ?? 8}
-          change="8 Connected"
+          change="Connected"
         />
       </div>
 
       {/* 2. Priority Signals: What Deserves Attention Right Now */}
       <div className="mb-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div className="section-head">
           <div>
-            <h2 className="text-base font-bold text-[var(--foreground)] m-0 flex items-center gap-2">
-              <Activity size={18} className="text-[var(--primary)]" />
-              <span>What Deserves Attention Right Now</span>
-            </h2>
-            <p className="text-xs text-[var(--muted-foreground)] m-0">
-              Ranked decision cards prioritizing critical therapeutic inflections and pending stakeholder reviews.
-            </p>
+            <h2>What deserves attention right now</h2>
+            <p>Ranked decision cards prioritizing critical therapeutic inflections and pending stakeholder reviews.</p>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="flex items-center gap-1 p-1 rounded-lg bg-[var(--surface-secondary)] border border-[var(--border)] text-xs">
-              <button
-                type="button"
-                onClick={() => setOverviewTab('all')}
-                className={`px-2.5 py-1 rounded-md font-semibold transition ${
-                  overviewTab === 'all'
-                    ? 'bg-[var(--surface)] text-[var(--foreground)] shadow-xs'
-                    : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
-                }`}
-              >
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="seg-tabs" role="group" aria-label="Filter overview signals">
+              <button type="button" aria-pressed={overviewTab === 'all'} onClick={() => setOverviewTab('all')}>
                 All ({totalSignals})
               </button>
-              <button
-                type="button"
-                onClick={() => setOverviewTab('critical')}
-                className={`px-2.5 py-1 rounded-md font-semibold transition ${
-                  overviewTab === 'critical'
-                    ? 'bg-[var(--surface)] text-[var(--priority-critical)] shadow-xs'
-                    : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
-                }`}
-              >
+              <button type="button" aria-pressed={overviewTab === 'critical'} onClick={() => setOverviewTab('critical')}>
                 Critical ({criticalSignalsCount})
               </button>
-              <button
-                type="button"
-                onClick={() => setOverviewTab('review')}
-                className={`px-2.5 py-1 rounded-md font-semibold transition ${
-                  overviewTab === 'review'
-                    ? 'bg-[var(--surface)] text-[var(--warning)] shadow-xs'
-                    : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
-                }`}
-              >
-                Pending Review ({reviewSignalsCount})
+              <button type="button" aria-pressed={overviewTab === 'review'} onClick={() => setOverviewTab('review')}>
+                Pending review ({reviewSignalsCount})
               </button>
-              <button
-                type="button"
-                onClick={() => setOverviewTab('leadership')}
-                className={`px-2.5 py-1 rounded-md font-semibold transition ${
-                  overviewTab === 'leadership'
-                    ? 'bg-[var(--surface)] text-[var(--accent)] shadow-xs'
-                    : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
-                }`}
-              >
+              <button type="button" aria-pressed={overviewTab === 'leadership'} onClick={() => setOverviewTab('leadership')}>
                 Leadership ({leadershipSignalsCount})
               </button>
             </div>
 
             <Link
               href="/signals"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)] hover:underline ml-2"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline"
             >
               <span>View all signals</span>
               <ChevronRight size={14} />
@@ -1500,9 +1395,27 @@ export function ConfluencePage() {
 
       <div className="kpi-grid">
         <KPI label="Confluences Detected" value={items.length} change="Live" accent="text-emerald" />
-        <KPI label="Average Evidence Depth" value={items.length > 0 ? '3.4 sources' : '0'} change="Validated" />
-        <KPI label="Primary Cluster" value="Haemophilia A / Durability" change="Active" />
-        <KPI label="Detection Window" value="48 Hours" change="Rolling" />
+        <KPI
+          label="Average Evidence Depth"
+          value={
+            items.length > 0
+              ? `${(items.reduce((sum, c) => sum + (c.signal_count || 0), 0) / items.length).toFixed(1)} signals`
+              : '0'
+          }
+          change="Per cluster"
+        />
+        <KPI
+          label="Most Common Type"
+          value={
+            items.length > 0
+              ? items
+                  .map((c) => c.confluence_type)
+                  .sort((a, b) => items.filter((c) => c.confluence_type === b).length - items.filter((c) => c.confluence_type === a).length)[0]
+              : 'None'
+          }
+          change="Across clusters"
+        />
+        <KPI label="Detection Window" value={48} change="Hours, rolling" />
       </div>
 
       <div className="grid gap-4">
@@ -1955,6 +1868,9 @@ export function LifecyclePage() {
   const [selectedAsset, setSelectedAsset] = useState<string>('ALL')
   const [viewMode, setViewMode] = useState<'stepper' | 'chronological'>('stepper')
   const [searchQuery, setSearchQuery] = useState('')
+  // Stage the user is inspecting, per development. Defaults to current stage.
+  const [selectedStageByAsset, setSelectedStageByAsset] = useState<Record<string, number>>({})
+  const usingSeededFallback = !loading && (!lifecycles || lifecycles.length === 0)
 
   // Unique assets for filter chips
   const availableAssets = useMemo(() => {
@@ -2004,40 +1920,59 @@ export function LifecyclePage() {
   return (
     <>
       <SectionTitle
-        eyebrow="Asset & Compound State Machine"
+        eyebrow="Drug development"
         title="Lifecycle Timelines"
-        detail="Chronological stage progression across 9 finite state machine transitions."
+        detail="Select a stage to see recorded milestones, or compare all treatments by date."
       />
 
       <div className="kpi-grid">
-        <KPI label="Tracked Developments" value={availableAssets.length} change="7 Clinical Assets" accent="text-emerald" />
-        <KPI label="Active Modalities" value="Gene Therapy · Bispecific mAb · RNAi" change="Verified" />
-        <KPI label="Total Recorded Milestones" value={items.length} change="Chronological" />
-        <KPI label="Clinical Transition Engine" value="FSM Engine" change="Deterministic" />
+        <KPI label="Tracked Developments" value={availableAssets.length} change="Programs with milestones" accent="text-emerald" />
+        <KPI
+          label="Modalities"
+          value={new Set(items.map((i) => i.modality).filter(Boolean)).size}
+          change="Classes in view"
+        />
+        <KPI
+          label="Assets Approved"
+          value={
+            new Set(
+              items
+                .filter((i) => {
+                  const stage = classifyStage(i.stage)
+                  return stage === 'approved' || stage === 'post_market'
+                })
+                .map((i) => i.development_id),
+            ).size
+          }
+          change="Reached approval or beyond"
+        />
+        <KPI
+          label="Recorded Milestones"
+          value={items.length}
+          change={
+            items.length > 0
+              ? `Latest ${formatStageDate(items.reduce((latest, i) => (new Date(i.event_date) > new Date(latest) ? i.event_date : latest), items[0].event_date))}`
+              : 'No events yet'
+          }
+        />
       </div>
 
       {/* Interactive Controls Bar: View Mode, Search, Asset Pills */}
       <div className="mb-4 flex flex-col gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)] p-3.5">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           {/* View Mode Toggle */}
-          <div className="inline-flex rounded-lg border border-[var(--border)] p-0.5 bg-[var(--surface)] text-xs font-semibold shrink-0">
+          <div className="seg-tabs" role="group" aria-label="Lifecycle view mode">
             <button
+              type="button"
+              aria-pressed={viewMode === 'stepper'}
               onClick={() => setViewMode('stepper')}
-              className={`px-3 py-1.5 rounded-md transition-all ${
-                viewMode === 'stepper'
-                  ? 'bg-[var(--signal)] text-[#062d30] font-bold shadow-xs'
-                  : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
-              }`}
             >
-              Asset Steppers
+              By treatment
             </button>
             <button
+              type="button"
+              aria-pressed={viewMode === 'chronological'}
               onClick={() => setViewMode('chronological')}
-              className={`px-3 py-1.5 rounded-md transition-all ${
-                viewMode === 'chronological'
-                  ? 'bg-[var(--signal)] text-[#062d30] font-bold shadow-xs'
-                  : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
-              }`}
             >
               Master Chronology
             </button>
@@ -2080,7 +2015,7 @@ export function LifecyclePage() {
                 : 'bg-[var(--surface)] text-[var(--muted-foreground)] border-[var(--border)] hover:border-[var(--foreground)] hover:text-[var(--foreground)]'
             }`}
           >
-            All Programs ({items.length})
+            All Programs ({availableAssets.length})
           </button>
           {availableAssets.map((asset) => {
             const count = items.filter((i) => i.development_id === asset.id).length
@@ -2101,6 +2036,23 @@ export function LifecyclePage() {
         </div>
       </div>
 
+      {usingSeededFallback && (
+        <div className="degraded-banner" role="status" style={{ marginBottom: 14, borderRadius: 8 }}>
+          <AlertTriangle size={15} />
+          <span>
+            Live lifecycle API returned no events{error ? ` (${error.message})` : ''}. Showing seeded reference
+            milestones. Dates and stages below are reference data, not live records.
+          </span>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="inline-flex items-center gap-1 text-xs font-semibold underline"
+          >
+            <RefreshCw size={12} /> Retry
+          </button>
+        </div>
+      )}
+
       <Card className="lifecycle-tint">
         {loading && !lifecycles ? (
           <div className="py-12 text-center text-[var(--muted-foreground)]">
@@ -2113,6 +2065,13 @@ export function LifecyclePage() {
               <div className="lifecycle-stepper-list">
                 {lifecycleGroups.map((events) => {
                   const first = events[0]
+                  const summary = summariseLifecycle(events)
+                  const currentStage = LIFECYCLE_STAGES[summary.currentIndex]
+                  const selectedIndex =
+                    selectedStageByAsset[first.development_id] ?? summary.currentIndex
+                  const selectedStage = LIFECYCLE_STAGES[selectedIndex]
+                  const selectedEvents = summary.eventsByStage.get(selectedStage.key) ?? []
+                  const discontinuedEvents = summary.eventsByStage.get('discontinued') ?? []
                   return (
                     <div key={`stepper-${first.development_id}`} className="lifecycle-stepper-card">
                       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 mb-3">
@@ -2129,30 +2088,70 @@ export function LifecyclePage() {
                             {` · ${first.disease}`}
                           </p>
                         </div>
-                        <Badge tone="high">{events.length} milestones</Badge>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <Badge tone="neutral">
+                            {summary.discontinued ? 'Discontinued' : `Now: ${currentStage.label}`}
+                          </Badge>
+                          {summary.lastEventDate && (
+                            <Badge tone="neutral">Latest {formatStageDate(summary.lastEventDate)}</Badge>
+                          )}
+                          <Badge tone="high">{events.length} milestones</Badge>
+                        </div>
                       </div>
-                      <Stepper initialStep={events.length} showNavigationControls={false}>
-                        {events.map((event) => (
-                          <Step
-                            key={event.lifecycle_id}
-                            title={event.stage}
-                            subtitle={new Date(event.event_date).toLocaleDateString('en-US', {
-                              month: 'short',
-                              year: 'numeric',
-                            })}
-                          >
-                            <div className="text-xs">
-                              <p className="font-semibold text-[var(--foreground)] mb-1">{event.stage}</p>
-                              <p className="text-[var(--muted-foreground)] m-0 leading-relaxed">
-                                {event.notes || 'Lifecycle milestone recorded by the transition engine.'}
-                              </p>
-                              <span className="inline-block mt-2 text-[10px] text-[var(--muted-foreground)] font-mono">
-                                Verified Date: {new Date(event.event_date).toLocaleDateString()}
-                              </span>
-                            </div>
-                          </Step>
-                        ))}
-                      </Stepper>
+
+                      <LifecycleStageTrack
+                        summary={summary}
+                        assetName={first.asset_name || first.development_title}
+                        selectedIndex={selectedIndex}
+                        onSelect={(index) =>
+                          setSelectedStageByAsset((prev) => ({
+                            ...prev,
+                            [first.development_id]: index,
+                          }))
+                        }
+                      />
+
+                      <div key={selectedStage.key} className="stepper-body stage-detail" aria-live="polite" style={{ marginTop: 12 }}>
+                        <p className="eyebrow" style={{ marginBottom: 2 }}>
+                          {selectedStage.label}: {selectedStage.detail}
+                        </p>
+                        {selectedEvents.length > 0 ? (
+                          <div className="timeline-track" style={{ marginTop: 8 }}>
+                            {selectedEvents.map((event) => (
+                              <div key={event.lifecycle_id} className="timeline-node">
+                                <div className="flex flex-wrap items-center gap-2 mb-1">
+                                  <strong className="text-xs text-[var(--foreground)] font-bold">
+                                    {event.stage}
+                                  </strong>
+                                  <span className="text-[10px] text-[var(--muted-foreground)] font-mono">
+                                    {formatStageDate(event.event_date)}
+                                  </span>
+                                </div>
+                                {event.notes && (
+                                  <p className="text-xs text-[var(--muted-foreground)] m-0 leading-relaxed">
+                                    {event.notes}
+                                  </p>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        ) : selectedIndex < summary.currentIndex ? (
+                          <p className="text-xs text-[var(--muted-foreground)] m-0">
+                            Passed on the way to {currentStage.label}. No milestone was recorded at
+                            this stage.
+                          </p>
+                        ) : (
+                          <p className="text-xs text-[var(--muted-foreground)] m-0">
+                            Not reached yet.
+                          </p>
+                        )}
+                        {summary.discontinued && discontinuedEvents.length > 0 && (
+                          <p className="text-xs m-0" style={{ marginTop: 10, color: 'var(--danger)' }}>
+                            Discontinuation recorded: {discontinuedEvents[0].stage} (
+                            {formatStageDate(discontinuedEvents[0].event_date)})
+                          </p>
+                        )}
+                      </div>
                     </div>
                   )
                 })}
@@ -2174,7 +2173,7 @@ export function LifecyclePage() {
                           })}
                         </span>
                       </div>
-                      <Badge tone="high">{event.stage}</Badge>
+                      <Badge tone="neutral">{LIFECYCLE_STAGES.find((s) => s.key === classifyStage(event.stage))?.label ?? event.stage}</Badge>
                     </div>
                     <p className="text-xs text-[var(--muted-foreground)] mb-1">
                       Program: <span className="text-[var(--foreground)]">{event.development_title}</span>
@@ -3082,7 +3081,7 @@ export function SignalDrawer({
                 <strong>{source.name}</strong>
                 <small>{source.type}</small>
               </span>
-              <Badge>{source.credibility != null ? `${source.credibility}%` : '—'}</Badge>
+              <Badge>{source.credibility != null ? `${source.credibility}%` : 'n/a'}</Badge>
             </div>
           ))
         ) : (

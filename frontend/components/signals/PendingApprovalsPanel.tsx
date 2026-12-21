@@ -278,7 +278,7 @@ export function PendingApprovalsPanel() {
                     }))
                   }
                   disabled={isResolving}
-                  className="flex-1 px-3 py-2 rounded-lg bg-[var(--surface)] border border-[var(--border)] text-xs text-[var(--foreground)] placeholder-[var(--muted-foreground)] focus:outline-none focus:ring-1 focus:ring-cyan-500/50"
+                  className="flex-1 px-3 py-2 rounded-lg bg-[var(--surface)] border border-[var(--border)] text-xs text-[var(--foreground)] placeholder-[var(--muted-foreground)] focus:ring-1 focus:ring-cyan-500/50"
                 />
 
                 <div className="flex items-center gap-2 shrink-0">

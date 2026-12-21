@@ -20,8 +20,8 @@ export function AnimatedCounter({
     const startVal = 0
     const endVal = typeof value === 'number' && !isNaN(value) ? value : 0
 
-    if (endVal === 0) {
-      setDisplayValue(0)
+    if (endVal === 0 || duration <= 0 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setDisplayValue(endVal)
       return
     }
 

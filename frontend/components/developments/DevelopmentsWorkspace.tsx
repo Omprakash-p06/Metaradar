@@ -5,22 +5,108 @@ import Link from 'next/link'
 import type { DevelopmentSummary } from '@/types/api'
 import { fetchDevelopments } from '@/lib/api'
 import { formatError, FormattedError } from '@/lib/errors'
-import { SectionTitle, Card, Badge } from '@/components/metaradar'
+import { SectionTitle, Card } from '@/components/metaradar'
 import { ErrorState } from '../common/ErrorState'
+import { classifyStage, LIFECYCLE_STAGES, type LifecycleStageKey } from '@/lib/lifecycle'
 import {
   FlaskConical,
   RefreshCw,
   ChevronRight,
-  Zap,
   Search,
-  Dna,
-  ShieldCheck,
-  Building,
   Layers,
+  Building2,
+  ShieldCheck,
   ArrowUpRight,
-  Activity,
-  Filter,
+  Info,
+  Zap,
 } from 'lucide-react'
+
+type StageBucket = 'APPROVED' | 'REGULATORY' | 'TRIAL'
+
+interface TrackedProgram {
+  key: string
+  assetName: string
+  title: string
+  genericName?: string
+  modality?: string
+  mechanism?: string
+  indication?: string
+  approvalStatus?: string
+  jurisdiction?: string
+  companyName?: string
+  stageLabel: string
+  stageKey: LifecycleStageKey
+  stageBucket: StageBucket
+  evidenceCount: number
+  lastActivity: string
+}
+
+const MACHINE_STAGES = new Set<string>([
+  ...LIFECYCLE_STAGES.map((s) => s.key),
+  'discontinued',
+])
+
+function stageBucketFor(key: LifecycleStageKey): StageBucket {
+  if (key === 'approved' || key === 'post_market') return 'APPROVED'
+  if (key === 'regulatory_development') return 'REGULATORY'
+  return 'TRIAL'
+}
+
+function stageLabelFor(row: DevelopmentSummary, key: LifecycleStageKey): string {
+  const raw = row.current_stage.trim()
+  if (!MACHINE_STAGES.has(raw.toLowerCase())) return raw
+  if (key === 'discontinued') return 'Discontinued'
+  return LIFECYCLE_STAGES.find((s) => s.key === key)?.label ?? raw
+}
+
+function aggregatePrograms(rows: DevelopmentSummary[]): TrackedProgram[] {
+  const groups = new Map<string, DevelopmentSummary[]>()
+  for (const row of rows) {
+    if (!row.asset_name) continue
+    const key = row.asset_name.trim().toLowerCase()
+    const bucket = groups.get(key) ?? []
+    bucket.push(row)
+    groups.set(key, bucket)
+  }
+
+  const programs: TrackedProgram[] = []
+  for (const bucket of groups.values()) {
+    // Rows arrive newest-first. Prefer the curated program track (free-text
+    // stage) over raw ingestion rows that carry a machine stage key.
+    const canonical =
+      bucket.find((r) => !MACHINE_STAGES.has(r.current_stage.trim().toLowerCase())) ??
+      bucket[0]
+    const stageKey = classifyStage(canonical.current_stage)
+    const evidenceCount = bucket.reduce((sum, r) => sum + (r.signal_count || 0), 0)
+    const lastActivity = bucket.reduce(
+      (latest, r) => (new Date(r.updated_at).getTime() > new Date(latest).getTime() ? r.updated_at : latest),
+      canonical.updated_at
+    )
+
+    programs.push({
+      key: `${canonical.asset_name}`,
+      assetName: canonical.asset_name || canonical.title,
+      title: canonical.title,
+      genericName: canonical.generic_name,
+      modality: canonical.modality,
+      mechanism: canonical.mechanism,
+      indication: canonical.indication,
+      approvalStatus: canonical.approval_status,
+      jurisdiction: canonical.jurisdiction,
+      companyName: canonical.company_name,
+      stageLabel: stageLabelFor(canonical, stageKey),
+      stageKey,
+      stageBucket: stageBucketFor(stageKey),
+      evidenceCount,
+      lastActivity,
+    })
+  }
+
+  return programs.sort((a, b) => {
+    if (b.evidenceCount !== a.evidenceCount) return b.evidenceCount - a.evidenceCount
+    return a.assetName.localeCompare(b.assetName)
+  })
+}
 
 export function DevelopmentsWorkspace() {
   const [developments, setDevelopments] = useState<DevelopmentSummary[]>([])
@@ -34,10 +120,10 @@ export function DevelopmentsWorkspace() {
     setLoading(true)
     setError(null)
     try {
-      const data = await fetchDevelopments(50)
+      const data = await fetchDevelopments(200, true)
       setDevelopments(data)
     } catch (err) {
-      setError(formatError(err, 'Failed to fetch clinical developments registry.'))
+      setError(formatError(err, 'Failed to fetch tracked clinical programs.'))
     } finally {
       setLoading(false)
     }
@@ -47,177 +133,160 @@ export function DevelopmentsWorkspace() {
     loadDevelopments()
   }, [loadDevelopments])
 
-  // Aggregate metrics
-  const totalSignals = developments.reduce((acc, d) => acc + (d.signal_count || 0), 0)
-  const modalitiesCount = useMemo(() => {
-    const s = new Set<string>()
-    developments.forEach((d) => {
-      if (d.modality) s.add(d.modality)
-    })
-    return s.size || 3
-  }, [developments])
+  const programs = useMemo(() => aggregatePrograms(developments), [developments])
 
-  // Unique modalities & stages for filtering
+  const totalEvidence = programs.reduce((sum, p) => sum + p.evidenceCount, 0)
+  const modalitiesCount = useMemo(
+    () => new Set(programs.map((p) => p.modality).filter(Boolean)).size,
+    [programs]
+  )
+  const approvedCount = programs.filter((p) => p.stageBucket === 'APPROVED').length
+
   const availableModalities = useMemo(() => {
     const mods = new Set<string>()
-    developments.forEach((d) => {
-      if (d.modality) mods.add(d.modality)
+    programs.forEach((p) => {
+      if (p.modality) mods.add(p.modality)
     })
-    return Array.from(mods)
-  }, [developments])
+    return Array.from(mods).sort()
+  }, [programs])
 
-  // Filtered developments
-  const filteredDevelopments = useMemo(() => {
-    return developments.filter((d) => {
-      const q = searchQuery.toLowerCase().trim()
-      const matchesSearch =
-        !q ||
-        (d.title && d.title.toLowerCase().includes(q)) ||
-        (d.asset_name && d.asset_name.toLowerCase().includes(q)) ||
-        (d.generic_name && d.generic_name.toLowerCase().includes(q)) ||
-        (d.company_name && d.company_name.toLowerCase().includes(q)) ||
-        (d.mechanism && d.mechanism.toLowerCase().includes(q)) ||
-        (d.indication && d.indication.toLowerCase().includes(q)) ||
-        (d.current_stage && d.current_stage.toLowerCase().includes(q))
-
+  const filteredPrograms = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim()
+    return programs.filter((p) => {
+      const haystack = [
+        p.assetName,
+        p.title,
+        p.genericName,
+        p.companyName,
+        p.mechanism,
+        p.indication,
+        p.modality,
+        p.stageLabel,
+        p.jurisdiction,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+      const matchesSearch = !q || haystack.includes(q)
       const matchesModality =
-        selectedModality === 'ALL' ||
-        (d.modality && d.modality.toLowerCase().includes(selectedModality.toLowerCase()))
-
-      const matchesStage =
-        selectedStage === 'ALL' ||
-        (selectedStage === 'APPROVED' &&
-          (d.current_stage.toLowerCase().includes('approved') ||
-            d.current_stage.toLowerCase().includes('market authorization'))) ||
-        (selectedStage === 'PHASE3' && d.current_stage.toLowerCase().includes('phase iii')) ||
-        (selectedStage === 'REGULATORY' &&
-          (d.current_stage.toLowerCase().includes('regulatory') ||
-            d.current_stage.toLowerCase().includes('bla') ||
-            d.current_stage.toLowerCase().includes('review')))
-
+        selectedModality === 'ALL' || p.modality === selectedModality
+      const matchesStage = selectedStage === 'ALL' || p.stageBucket === selectedStage
       return matchesSearch && matchesModality && matchesStage
     })
-  }, [developments, searchQuery, selectedModality, selectedStage])
+  }, [programs, searchQuery, selectedModality, selectedStage])
+
+  const hasActiveFilters = searchQuery !== '' || selectedModality !== 'ALL' || selectedStage !== 'ALL'
 
   return (
     <>
       <SectionTitle
         eyebrow="Asset Tracking & Competitor Pipeline"
         title="Competitive Developments Registry"
-        detail="Canonical disease-area development tracks linking clinical trials, regulatory filings, and competitor milestones."
+        detail="Tracked haemophilia programs linking approved assets, clinical trials, and regulatory milestones."
       />
 
       <div className="kpi-grid">
         <div className="panel kpi">
-          <p className="eyebrow">Tracked developments</p>
+          <p className="eyebrow">Tracked programs</p>
           <div className="kpi-value">
-            <strong style={{ color: 'var(--signal)' }}>{developments.length}</strong>
-            <span>Active programs</span>
+            <strong>{programs.length}</strong>
+            <span>Assets in registry</span>
           </div>
         </div>
         <div className="panel kpi">
           <p className="eyebrow">Indexed evidence</p>
           <div className="kpi-value">
-            <strong>{totalSignals}</strong>
-            <span>Verified signals</span>
+            <strong>{totalEvidence}</strong>
+            <span>Linked signals</span>
           </div>
         </div>
         <div className="panel kpi">
           <p className="eyebrow">Therapeutic modalities</p>
           <div className="kpi-value">
-            <strong style={{ fontSize: '24px' }}>{modalitiesCount} Classes</strong>
-            <span>Gene Tx · mAb · RNAi</span>
+            <strong>{modalitiesCount}</strong>
+            <span>Classes in view</span>
           </div>
         </div>
         <div className="panel kpi">
-          <p className="eyebrow">Pipeline engine</p>
+          <p className="eyebrow">Approved or marketed</p>
           <div className="kpi-value">
-            <strong style={{ color: 'var(--success)' }}>Active</strong>
-            <span>FSM v5.1</span>
+            <strong>{approvedCount}</strong>
+            <span>Reached approval</span>
           </div>
         </div>
       </div>
 
-      {/* Search and Filter Toolbar */}
-      <div className="mb-4 flex flex-col gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)] p-3.5">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          <div className="relative flex-1">
-            <Search
-              size={15}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted-foreground)]"
-            />
-            <input
-              type="text"
-              placeholder="Search by asset, sponsor, mechanism, or indication..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] py-1.5 pl-9 pr-3 text-xs text-[var(--foreground)] placeholder-[var(--muted-foreground)] outline-none focus:border-[var(--signal)]"
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-              >
-                ✕
-              </button>
-            )}
-          </div>
-
-          <div className="flex items-center justify-between sm:justify-end gap-2">
-            <span className="text-[11px] text-[var(--muted-foreground)] font-mono">
-              {filteredDevelopments.length} / {developments.length} Assets
+      <div className="filter-toolbar">
+        <div className="filter-row">
+          <div className="filter-group">
+            <label className="filter-search dev-search">
+              <Search size={13} />
+              <input
+                type="text"
+                placeholder="Search programs or sponsors"
+                aria-label="Search programs"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </label>
+            <span className="filter-count">
+              {filteredPrograms.length} of {programs.length} programs
             </span>
-            <button
-              onClick={loadDevelopments}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-xs border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] hover:border-[var(--signal)] shrink-0 transition-colors"
-              title="Refresh Registry from Database"
-            >
-              <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
-              <span className="hidden sm:inline">Refresh</span>
+            <button type="button" onClick={loadDevelopments} className="filter-button">
+              <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+              <span>Refresh</span>
             </button>
           </div>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('')
+                setSelectedModality('ALL')
+                setSelectedStage('ALL')
+              }}
+              className="filter-clear"
+            >
+              Clear filters
+            </button>
+          )}
         </div>
 
-        {/* Modality & Stage Filter Chips */}
-        <div className="flex items-center gap-1.5 flex-wrap pt-2 border-t border-[var(--border)] text-[11px]">
-          <span className="text-[10px] uppercase font-bold text-[var(--muted-foreground)] mr-1 tracking-wider">
-            Modality:
-          </span>
-          {['ALL', 'Gene Therapy', 'Bispecific', 'RNAi', 'Anti-TFPI'].map((mod) => (
-            <button
-              key={mod}
-              onClick={() => setSelectedModality(mod)}
-              className={`px-2.5 py-1 rounded-full text-[10px] font-semibold transition-all border ${
-                selectedModality === mod
-                  ? 'bg-[var(--signal)] text-[var(--background)] border-[var(--signal)] font-bold shadow-xs'
-                  : 'bg-[var(--surface)] text-[var(--muted-foreground)] border-[var(--border)] hover:border-[var(--signal)] hover:text-[var(--foreground)]'
-              }`}
-            >
-              {mod === 'ALL' ? 'All Modalities' : mod}
-            </button>
-          ))}
+        <div className="filter-row">
+          <div className="filter-group" role="group" aria-label="Filter by modality">
+            <span className="filter-label">Modality</span>
+            {['ALL', ...availableModalities].map((mod) => (
+              <button
+                key={mod}
+                type="button"
+                aria-pressed={selectedModality === mod}
+                onClick={() => setSelectedModality(mod)}
+                className="filter-chip"
+              >
+                {mod === 'ALL' ? 'All modalities' : mod}
+              </button>
+            ))}
+          </div>
 
-          <span className="text-[10px] uppercase font-bold text-[var(--muted-foreground)] ml-2 mr-1 tracking-wider hidden md:inline">
-            Stage:
-          </span>
-          {[
-            { id: 'ALL', label: 'All Stages' },
-            { id: 'APPROVED', label: 'Approved' },
-            { id: 'PHASE3', label: 'Phase III' },
-            { id: 'REGULATORY', label: 'In Review' },
-          ].map((st) => (
-            <button
-              key={st.id}
-              onClick={() => setSelectedStage(st.id)}
-              className={`px-2.5 py-1 rounded-full text-[10px] font-semibold transition-all border ${
-                selectedStage === st.id
-                  ? 'bg-[var(--foreground)] text-[var(--background)] border-[var(--foreground)] font-bold'
-                  : 'bg-[var(--surface)] text-[var(--muted-foreground)] border-[var(--border)] hover:border-[var(--foreground)] hover:text-[var(--foreground)]'
-              }`}
-            >
-              {st.label}
-            </button>
-          ))}
+          <div className="filter-group" role="group" aria-label="Filter by stage">
+            <span className="filter-label">Stage</span>
+            {[
+              { id: 'ALL', label: 'All stages' },
+              { id: 'APPROVED', label: 'Approved' },
+              { id: 'REGULATORY', label: 'In review' },
+              { id: 'TRIAL', label: 'In trial' },
+            ].map((st) => (
+              <button
+                key={st.id}
+                type="button"
+                aria-pressed={selectedStage === st.id}
+                onClick={() => setSelectedStage(st.id)}
+                className="filter-chip"
+              >
+                {st.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -232,31 +301,32 @@ export function DevelopmentsWorkspace() {
         />
       )}
 
-      {loading && developments.length === 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {loading && programs.length === 0 && (
+        <div className="dev-grid">
           {[1, 2, 3, 4].map((i) => (
-            <Card key={i} className="animate-pulse h-48" />
+            <Card key={i} className="animate-pulse h-64" />
           ))}
         </div>
       )}
 
-      {!loading && !error && filteredDevelopments.length === 0 && (
+      {!loading && !error && filteredPrograms.length === 0 && (
         <Card className="empty-state py-12">
-          <FlaskConical size={32} className="text-[var(--muted-foreground)] mx-auto mb-2 opacity-60" />
-          <p>No matching developments found</p>
+          <FlaskConical size={28} />
+          <p>No matching programs found</p>
           <span>
-            {searchQuery || selectedModality !== 'ALL' || selectedStage !== 'ALL'
+            {hasActiveFilters
               ? 'Try adjusting your search criteria or resetting filters.'
-              : 'Competitive developments are synthesized automatically when new clinical trials or regulatory filings are ingested.'}
+              : 'Tracked programs appear once asset records are linked to developments.'}
           </span>
-          {(searchQuery || selectedModality !== 'ALL' || selectedStage !== 'ALL') && (
+          {hasActiveFilters && (
             <button
+              type="button"
               onClick={() => {
                 setSearchQuery('')
                 setSelectedModality('ALL')
                 setSelectedStage('ALL')
               }}
-              className="mt-3 text-xs text-[var(--signal)] underline font-medium"
+              className="filter-clear mt-3"
             >
               Clear all filters
             </button>
@@ -264,126 +334,93 @@ export function DevelopmentsWorkspace() {
         </Card>
       )}
 
-      {!loading && !error && filteredDevelopments.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {filteredDevelopments.map((d) => {
-            const isApproved =
-              d.current_stage.toLowerCase().includes('approved') ||
-              d.current_stage.toLowerCase().includes('authorized')
-            const isPhase3 = d.current_stage.toLowerCase().includes('phase iii')
+      {filteredPrograms.length > 0 && (
+        <div className="dev-grid">
+          {filteredPrograms.map((p) => (
+            <article key={p.key} className="dev-card">
+              <header className="dev-card-head">
+                <div className="dev-card-tags">
+                  <span className={`dev-stage dev-stage-${p.stageBucket.toLowerCase()}`}>
+                    {p.stageLabel}
+                  </span>
+                  {p.modality && <span className="dev-tag">{p.modality}</span>}
+                </div>
+                <Link
+                  href={`/signals?query=${encodeURIComponent(p.assetName)}`}
+                  className="dev-evidence"
+                  title={`View evidence signals for ${p.assetName}`}
+                >
+                  <Layers size={11} />
+                  <span>
+                    {p.evidenceCount} {p.evidenceCount === 1 ? 'signal' : 'signals'}
+                  </span>
+                  <ArrowUpRight size={11} />
+                </Link>
+              </header>
 
-            return (
-              <Card
-                key={d.development_id}
-                className="flex flex-col justify-between hover:border-[var(--signal)] transition-all duration-200 group bg-[var(--surface)] p-4 rounded-xl shadow-xs"
-              >
+              <div className="dev-card-title">
+                <h3>{p.assetName}</h3>
+                {p.genericName && <p className="dev-generic">{p.genericName}</p>}
+                <p className="dev-title">{p.title}</p>
+              </div>
+
+              <dl className="dev-facts">
                 <div>
-                  {/* Top Bar: Asset Badge, Stage, and Signal Count */}
-                  <div className="flex items-start justify-between gap-2 mb-2.5">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span
-                        className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider border ${
-                          isApproved
-                            ? 'bg-[var(--success)]/10 text-[var(--success)] border-[var(--success)]/30'
-                            : isPhase3
-                            ? 'bg-[var(--primary)]/10 text-[var(--primary)] border-[var(--primary)]/30'
-                            : 'bg-[var(--warning)]/10 text-[var(--warning)] border-[var(--warning)]/30'
-                        }`}
-                      >
-                        {d.current_stage}
-                      </span>
-                      {d.modality && (
-                        <span className="text-[10px] px-2 py-0.5 rounded-full font-medium bg-[var(--surface-secondary)] text-[var(--muted-foreground)] border border-[var(--border)]">
-                          {d.modality}
-                        </span>
-                      )}
-                    </div>
-                    <Link
-                      href={`/signals?query=${encodeURIComponent(d.asset_name || d.title)}`}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border)] text-[var(--foreground)] transition-colors shrink-0"
-                      title="View all evidence signals for this asset"
-                    >
-                      <Layers size={11} className="text-[var(--signal)]" />
-                      <span>{d.signal_count} signals</span>
-                    </Link>
-                  </div>
-
-                  {/* Asset Title & Generic Name */}
-                  <div className="mb-2.5">
-                    <h3 className="text-base font-bold text-[var(--foreground)] m-0 group-hover:text-[var(--signal)] transition-colors flex items-center justify-between">
-                      <span>{d.asset_name || d.title}</span>
-                      {d.asset_name && d.asset_name !== d.title && (
-                        <span className="text-[11px] font-normal text-[var(--muted-foreground)] truncate max-w-[200px]">
-                          {d.title}
-                        </span>
-                      )}
-                    </h3>
-                    {d.generic_name && (
-                      <p className="text-xs text-[var(--muted-foreground)] italic mt-0.5 mb-0">
-                        {d.generic_name}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Mechanism & Indication Details */}
-                  <div className="space-y-1.5 my-3 text-xs bg-[var(--surface-secondary)] p-2.5 rounded-md border border-[var(--border)]">
-                    {d.mechanism && (
-                      <div className="flex items-start gap-1.5">
-                        <span className="text-[10px] uppercase font-bold text-[var(--muted-foreground)] shrink-0 mt-0.5">
-                          MoA:
-                        </span>
-                        <span className="text-[var(--foreground)] leading-tight">{d.mechanism}</span>
-                      </div>
-                    )}
-                    {d.indication && (
-                      <div className="flex items-start gap-1.5">
-                        <span className="text-[10px] uppercase font-bold text-[var(--muted-foreground)] shrink-0 mt-0.5">
-                          Indication:
-                        </span>
-                        <span className="text-[var(--foreground)] leading-tight">{d.indication}</span>
-                      </div>
-                    )}
-                  </div>
+                  <dt>Mechanism</dt>
+                  <dd>{p.mechanism || 'Not documented'}</dd>
                 </div>
-
-                {/* Footer: Sponsor, Jurisdiction, and Quick Links */}
-                <div className="pt-2.5 border-t border-[var(--border)] mt-1">
-                  <div className="flex items-center justify-between text-xs text-[var(--muted-foreground)] mb-2">
-                    <div className="flex items-center gap-1 truncate">
-                      <Building size={12} className="shrink-0" />
-                      <span className="truncate">
-                        Sponsor: <strong className="text-[var(--foreground)]">{d.company_name || 'Competitor'}</strong>
-                      </span>
-                    </div>
-                    {d.jurisdiction && (
-                      <div className="flex items-center gap-1 shrink-0 text-[11px]">
-                        <ShieldCheck size={12} className="text-[var(--success)]" />
-                        <span>{d.jurisdiction}</span>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border)] border-dashed text-[11px]">
-                    <Link
-                      href={`/confluence`}
-                      className="inline-flex items-center gap-1 text-[var(--signal)] hover:underline font-medium"
-                    >
-                      <Zap size={12} />
-                      <span>Confluence Stream</span>
-                    </Link>
-                    <Link
-                      href={`/lifecycles`}
-                      className="inline-flex items-center gap-1 text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
-                    >
-                      <span>Lifecycle Milestones</span>
-                      <ChevronRight size={12} />
-                    </Link>
-                  </div>
+                <div>
+                  <dt>Indication</dt>
+                  <dd>{p.indication || 'Not documented'}</dd>
                 </div>
-              </Card>
-            )
-          })}
+                <div>
+                  <dt>Sponsor</dt>
+                  <dd className="dev-fact-inline">
+                    <Building2 size={11} />
+                    <span>{p.companyName || 'Not documented'}</span>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Jurisdiction</dt>
+                  <dd className="dev-fact-inline">
+                    <ShieldCheck size={11} />
+                    <span>{p.jurisdiction || p.approvalStatus || 'Global'}</span>
+                  </dd>
+                </div>
+              </dl>
+
+              <footer className="dev-card-foot">
+                <span className="dev-updated">
+                  Updated {new Date(p.lastActivity).toLocaleDateString('en-GB', {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  })}
+                </span>
+                <div className="dev-links">
+                  <Link href="/lifecycles" className="dev-link">
+                    <Zap size={12} />
+                    <span>Lifecycle</span>
+                  </Link>
+                  <Link href={`/signals?query=${encodeURIComponent(p.assetName)}`} className="dev-link dev-link-primary">
+                    <span>Signals</span>
+                    <ChevronRight size={12} />
+                  </Link>
+                </div>
+              </footer>
+            </article>
+          ))}
         </div>
+      )}
+
+      {!loading && !error && filteredPrograms.length > 0 && (
+        <p className="dev-footnote">
+          <Info size={12} />
+          <span>
+            Registry aggregates asset-linked development records only. Unlinked signal extractions are
+            visible in the Signals feed and the Live Intelligence pipeline.
+          </span>
+        </p>
       )}
     </>
   )

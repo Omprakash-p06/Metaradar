@@ -27,9 +27,6 @@ export function DataModeBadge({ mode = 'live', isSynthetic = false, className = 
     )
   }
 
-  return (
-    <Badge tone="low">
-      LIVE INTELLIGENCE
-    </Badge>
-  )
+  // Live is the default state; only flag data that is not live provenance.
+  return null
 }

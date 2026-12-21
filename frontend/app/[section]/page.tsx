@@ -8,6 +8,7 @@ import { AthenaWorkspace } from '@/components/intelligence/AthenaWorkspace'
 import { SourcesOperationsWorkspace } from '@/components/sources/SourcesOperationsWorkspace'
 import { ActivityStreamWorkspace } from '@/components/observability/ActivityStreamWorkspace'
 import { SettingsWorkspace } from '@/components/settings/SettingsWorkspace'
+import { FunctionsWorkspace } from '@/components/functions/FunctionsWorkspace'
 
 export default async function SectionPage({
   params,
@@ -51,6 +52,9 @@ export default async function SectionPage({
       break
     case 'settings':
       page = <SettingsWorkspace />
+      break
+    case 'functions':
+      page = <FunctionsWorkspace />
       break
     default:
       page = (
