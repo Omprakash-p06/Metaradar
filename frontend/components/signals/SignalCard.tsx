@@ -12,13 +12,10 @@ import { ApprovalRequestModal } from './ApprovalRequestModal'
 import Counter from '@/components/ui/Counter'
 import {
   ArrowRight,
-  Building2,
   CheckCircle,
   Clock,
   ExternalLink,
-  FileCheck,
   Globe,
-  Layers,
   Network,
   Shield,
   ShieldAlert,
@@ -220,261 +217,147 @@ export function SignalCard({
     <article
       onClick={handleCardClick}
       data-scroll-reveal="signal"
-      className={`group relative flex flex-col justify-between p-4.5 rounded-[var(--radius-lg,12px)] bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--border-selected)] transition-all duration-200 hover:shadow-md cursor-pointer ${className}`}
+      className={`signal-card group ${className}`}
     >
-      {/* 1. Header: Priority, Score Counter, Timestamp, Truthfulness */}
-      <div>
-        <div className="flex items-center justify-between gap-3 mb-3">
-          <div className="flex items-center gap-2 flex-wrap">
-            <Badge tone={priorityKey}>{priorityStr}</Badge>
-            <span
-              className={`text-[9px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider border shrink-0 ${
-                authority.tier === 'authoritative'
-                  ? 'bg-[var(--success)]/10 text-[var(--success)] border-[var(--success)]/25'
-                  : sourceName.toLowerCase().includes('fda') || sourceName.toLowerCase().includes('ema')
-                  ? 'bg-[var(--primary)]/10 text-[var(--primary)] border-[var(--primary)]/25'
-                  : 'bg-[var(--warning)]/10 text-[var(--warning)] border-[var(--warning)]/25'
-              }`}
-            >
-              {authority.tier === 'authoritative'
-                ? 'EVIDENCE PRIMARY'
-                : sourceName.toLowerCase().includes('fda') || sourceName.toLowerCase().includes('ema')
-                ? 'VALIDATION'
-                : 'DISCOVERY'}
+      <header className="signal-card-top">
+        <div className="signal-card-tags">
+          <Badge tone={priorityKey}>{priorityStr}</Badge>
+          <span className={`signal-tier signal-tier-${authority.tier}`}>
+            <span className="signal-tier-dot" />
+            {authority.tier === 'authoritative' ? 'Evidence primary' : 'Discovery feed'}
+          </span>
+          {sourcesCount > 1 && (
+            <span className="signal-card-flag">
+              <Network size={11} />
+              {sourcesCount}x convergence
             </span>
-            {sourcesCount > 1 && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] border border-[var(--primary)]/20">
-                <Network size={11} />
-                <span>{sourcesCount}x Convergence</span>
-              </span>
-            )}
-            {escalateToLeadership && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--priority-critical)]/10 text-[var(--priority-critical)] border border-[var(--priority-critical)]/20">
-                <ShieldAlert size={12} />
-                <span>Escalate: Leadership</span>
-              </span>
-            )}
-            <DataModeBadge mode={signal.data_mode} isSynthetic={signal.is_synthetic} />
-          </div>
-
-          {/* Priority Score Counter */}
-          <div className="flex items-center gap-1.5 text-right shrink-0 bg-[var(--surface-secondary)] px-2.5 py-1 rounded-md border border-[var(--border)]">
-            <div className="flex flex-col items-end">
-              <div className="flex items-baseline gap-0.5">
-                <Counter
-                  value={scoreValue}
-                  places={[100, 10, 1]}
-                  fontSize={20}
-                  fontWeight={800}
-                  textColor="var(--foreground)"
-                  digitPlaceHolders
-                  accessibleLabel={`Priority score ${scoreValue} out of 100`}
-                />
-                <span className="text-[10px] text-[var(--muted-foreground)] font-mono">/100</span>
-              </div>
-              <span className="text-[9px] uppercase tracking-wider text-[var(--muted-foreground)] font-semibold">
-                Priority Score
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* 2. Signal Title */}
-        <h3 className="text-[15px] font-bold text-[var(--foreground)] group-hover:text-[var(--primary)] transition-colors leading-snug m-0 mb-2.5">
-          <Link
-            href={signalUrl}
-            className="hover:underline text-inherit inline-flex items-baseline gap-1"
-          >
-            {cleanTitle}
-          </Link>
-        </h3>
-
-        {/* 3. WHAT CHANGED (Evidence Grounded) */}
-        <div className="mb-2.5">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)] mb-0.5 flex items-center gap-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)]" />
-            <span>What Changed</span>
-          </div>
-          <p className="text-xs text-[var(--foreground)]/90 leading-relaxed m-0 line-clamp-2">
-            {whatChanged}
-          </p>
-        </div>
-
-        {/* 4. WHY IT MATTERS (Decision Significance) */}
-        <div className="mb-3 p-2 rounded-md bg-[var(--surface-secondary)]/60 border border-[var(--border)]">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--primary)] mb-0.5 flex items-center gap-1">
-            <Sparkles size={11} />
-            <span>Why It Matters</span>
-          </div>
-          <p className="text-xs text-[var(--muted-foreground)] leading-relaxed m-0 line-clamp-2">
-            {whyItMatters}
-          </p>
-        </div>
-
-        {/* 5. Functional Routing & Source Credibility Grid */}
-        <div className="grid grid-cols-2 gap-2 my-2.5 pt-2 border-t border-[var(--border)] text-xs">
-          <div>
-            <span className="text-[10px] uppercase font-semibold text-[var(--muted-foreground)] block mb-0.5">
-              Function
+          )}
+          {escalateToLeadership && (
+            <span className="signal-card-flag signal-card-flag-critical">
+              <ShieldAlert size={11} />
+              Escalate to leadership
             </span>
-            <div className="flex items-center gap-1 font-medium text-[var(--foreground)] truncate">
-              <Network size={13} className="text-[var(--primary)] shrink-0" />
-              <span className="truncate">{functionName}</span>
-            </div>
-          </div>
-
-          <div>
-            <span className="text-[10px] uppercase font-semibold text-[var(--muted-foreground)] block mb-0.5">
-              Source & Credibility
-            </span>
-            <div className="flex items-center gap-1 font-medium text-[var(--foreground)] truncate">
-              {authority.tier === 'authoritative' ? (
-                <Shield size={13} className="text-[var(--success)] shrink-0" />
-              ) : (
-                <Globe size={13} className="text-[var(--warning)] shrink-0" />
-              )}
-              {evidenceUrl ? (
-                <a
-                  href={evidenceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                  className="truncate hover:underline text-[var(--primary)] inline-flex items-center gap-0.5"
-                  title={`Open source article on ${sourceName}`}
-                >
-                  <span className="truncate">{sourceName}</span>
-                  <ExternalLink size={11} className="shrink-0 opacity-70" />
-                </a>
-              ) : (
-                <span className="truncate">{sourceName}</span>
-              )}
-              <span
-                className={`text-[9px] px-1 py-0.2 rounded font-semibold uppercase shrink-0 ${
-                  authority.tier === 'authoritative'
-                    ? 'bg-[var(--success)]/10 text-[var(--success)]'
-                    : 'bg-[var(--warning)]/10 text-[var(--warning)]'
-                }`}
-              >
-                {authority.label}
-              </span>
-            </div>
-          </div>
+          )}
+          <DataModeBadge mode={signal.data_mode} isSynthetic={signal.is_synthetic} />
         </div>
 
-        {/* 6. SUGGESTED ACTION (Revealed clearly) */}
-        <div className="my-2.5 p-2 rounded-md bg-[var(--surface-secondary)] border border-[var(--border)]">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--foreground)] mb-0.5 flex items-center gap-1">
-            <Zap size={11} className="text-[var(--warning)]" />
-            <span>Suggested Action</span>
-          </div>
-          <p className="text-xs text-[var(--foreground)] font-medium leading-relaxed m-0 line-clamp-2">
-            {suggestedAction}
-          </p>
+        <div className="signal-card-score" aria-label={`Priority score ${scoreValue} out of 100`}>
+          <Counter
+            value={scoreValue}
+            places={[100, 10, 1]}
+            fontSize={26}
+            fontWeight={500}
+            textColor="var(--foreground)"
+            digitPlaceHolders
+            accessibleLabel={`Priority score ${scoreValue} out of 100`}
+          />
+          <span>/100</span>
         </div>
+      </header>
 
-        {/* 6B. Cross-Functional Leadership Approval Status / CTA */}
-        {currentApprovalStatus === 'PENDING' ? (
-          <div className="my-2.5 p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-start gap-2 text-xs">
-            <Clock className="w-4 h-4 text-amber-400 shrink-0 mt-0.5 animate-pulse" />
-            <div className="flex-1 min-w-0">
-              <div className="font-semibold text-amber-300 flex items-center gap-1.5">
-                <span>Awaiting Executive Leadership Approval</span>
-                {latestApproval?.requested_by_role && (
-                  <span className="text-[10px] opacity-75 font-mono">({latestApproval.requested_by_role})</span>
-                )}
-              </div>
-              {latestApproval?.request_note && (
-                <p className="text-[11px] text-amber-200/80 mt-0.5 line-clamp-2 italic">
-                  &ldquo;{latestApproval.request_note}&rdquo;
-                </p>
-              )}
-            </div>
-          </div>
-        ) : currentApprovalStatus === 'APPROVED' ? (
-          <div className="my-2.5 p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-start gap-2 text-xs">
-            <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-            <div className="flex-1 min-w-0">
-              <div className="font-semibold text-emerald-300">
-                Approved by Executive Leadership
-              </div>
-              {latestApproval?.resolution_note && (
-                <p className="text-[11px] text-emerald-200/80 mt-0.5 line-clamp-2">
-                  Directive: &ldquo;{latestApproval.resolution_note}&rdquo;
-                </p>
-              )}
-            </div>
-          </div>
-        ) : currentApprovalStatus === 'REJECTED' ? (
-          <div className="my-2.5 p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 flex items-start gap-2 text-xs">
-            <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-            <div className="flex-1 min-w-0">
-              <div className="font-semibold text-rose-300">
-                Returned by Executive Leadership
-              </div>
-              {latestApproval?.resolution_note && (
-                <p className="text-[11px] text-rose-200/80 mt-0.5 line-clamp-2">
-                  Guidance: &ldquo;{latestApproval.resolution_note}&rdquo;
-                </p>
-              )}
-            </div>
-          </div>
-        ) : (
-          (priorityStr === 'CRITICAL' || priorityStr === 'HIGH') &&
-          role !== 'LEADERSHIP' &&
-          role !== 'ADMIN' && (
-            <div className="my-2 pt-1">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.preventDefault()
-                  e.stopPropagation()
-                  setIsApprovalModalOpen(true)
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-semibold transition-all hover:scale-[1.02] active:scale-[0.98]"
-              >
-                <ShieldAlert size={12} />
-                <span>Request Leadership Approval</span>
-              </button>
-            </div>
-          )
-        )}
+      <h3 className="signal-card-title">
+        <Link href={signalUrl}>{cleanTitle}</Link>
+      </h3>
+
+      <p className="signal-card-what">{whatChanged}</p>
+
+      <p className="signal-card-why">
+        <Sparkles size={12} aria-hidden="true" />
+        <span>{whyItMatters}</span>
+      </p>
+
+      <div className="signal-card-action">
+        <Zap size={12} aria-hidden="true" />
+        <span>
+          <strong>Suggested</strong> {suggestedAction}
+        </span>
       </div>
 
-      {/* 7. Footer: Review Status, Provenance Counts, & CTA */}
-      <div className="flex items-center justify-between pt-2.5 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)] mt-2">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium">
-            <span
-              className={`w-2 h-2 rounded-full shrink-0 ${
-                rawStatus === 'UNREVIEWED'
-                  ? 'bg-[var(--warning)]'
-                  : rawStatus === 'IN_REVIEW'
-                  ? 'bg-[var(--primary)]'
-                  : rawStatus === 'REVIEWED'
-                  ? 'bg-[var(--success)]'
-                  : rawStatus === 'ACTIONED'
-                  ? 'bg-[var(--accent)]'
-                  : 'bg-[var(--muted-foreground)]'
-              }`}
-            />
-            <span>Queue: <strong className="text-[var(--foreground)]">{reviewStatusLabel}</strong></span>
+      {currentApprovalStatus === 'PENDING' ? (
+        <div className="signal-card-status signal-card-status-pending">
+          <Clock size={14} />
+          <div>
+            <strong>
+              Awaiting executive approval
+              {latestApproval?.requested_by_role && (
+                <span className="signal-card-status-role"> ({latestApproval.requested_by_role})</span>
+              )}
+            </strong>
+            {latestApproval?.request_note && <p>&ldquo;{latestApproval.request_note}&rdquo;</p>}
+          </div>
+        </div>
+      ) : currentApprovalStatus === 'APPROVED' ? (
+        <div className="signal-card-status signal-card-status-approved">
+          <CheckCircle size={14} />
+          <div>
+            <strong>Approved by executive leadership</strong>
+            {latestApproval?.resolution_note && <p>Directive: &ldquo;{latestApproval.resolution_note}&rdquo;</p>}
+          </div>
+        </div>
+      ) : currentApprovalStatus === 'REJECTED' ? (
+        <div className="signal-card-status signal-card-status-rejected">
+          <ShieldAlert size={14} />
+          <div>
+            <strong>Returned by executive leadership</strong>
+            {latestApproval?.resolution_note && <p>Guidance: &ldquo;{latestApproval.resolution_note}&rdquo;</p>}
+          </div>
+        </div>
+      ) : (
+        (priorityStr === 'CRITICAL' || priorityStr === 'HIGH') &&
+        role !== 'LEADERSHIP' &&
+        role !== 'ADMIN' && (
+          <div className="signal-card-request-row">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                setIsApprovalModalOpen(true)
+              }}
+              className="signal-card-request"
+            >
+              <ShieldAlert size={12} />
+              <span>Request leadership approval</span>
+            </button>
+          </div>
+        )
+      )}
+
+      <footer className="signal-card-footer">
+        <div className="signal-card-meta">
+          <span>{functionName}</span>
+          <span aria-hidden="true">/</span>
+          <span className="signal-card-source">
+            {authority.tier === 'authoritative' ? <Shield size={12} /> : <Globe size={12} />}
+            {evidenceUrl ? (
+              <a
+                href={evidenceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                title={`Open source article on ${sourceName}`}
+              >
+                <span>{sourceName}</span>
+                <ExternalLink size={10} />
+              </a>
+            ) : (
+              <span>{sourceName}</span>
+            )}
           </span>
-          <span className="text-[11px] text-[var(--muted-foreground)]">·</span>
-          <span className="text-[11px] text-[var(--muted-foreground)]">
-            {sourcesCount} {sourcesCount === 1 ? 'source' : 'sources'} · {publishedDate}
+          <span aria-hidden="true">/</span>
+          <span className={`signal-card-queue signal-card-queue-${rawStatus.toLowerCase()}`}>
+            {reviewStatusLabel}
           </span>
+          <span aria-hidden="true">/</span>
+          <span>{publishedDate}</span>
         </div>
 
-        <Link
-          href={signalUrl}
-          className="inline-flex items-center gap-1 font-semibold text-[var(--primary)] hover:underline text-xs shrink-0"
-        >
-          <span>View signal</span>
+        <Link href={signalUrl} className="signal-card-link" onClick={(e) => e.stopPropagation()}>
+          View signal
           <ArrowRight size={13} />
         </Link>
-      </div>
+      </footer>
 
-      {/* Cross-Functional Approval Modal */}
       {isApprovalModalOpen && (
         <ApprovalRequestModal
           signal={signal}

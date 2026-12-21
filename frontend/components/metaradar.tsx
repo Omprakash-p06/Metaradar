@@ -1165,73 +1165,35 @@ export function DashboardPage() {
 
       {/* Leadership Cross-Functional Pending Approvals Alert Banner */}
       {(role === 'LEADERSHIP' || role === 'ADMIN') && pendingApprovals.length > 0 && (
-        <div className="mb-6 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 animate-in fade-in">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-lg bg-amber-500/20 text-amber-400 border border-amber-500/30 shrink-0">
-              <ShieldAlert className="w-5 h-5" />
-            </div>
+        <div className="notice-banner" role="status">
+          <div className="notice-banner-copy">
+            <ShieldAlert size={16} />
             <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm font-bold text-slate-100 m-0">
-                  {pendingApprovals.length} Cross-Functional Escalation{pendingApprovals.length > 1 ? 's' : ''} Awaiting Executive Steer
-                </h3>
-                <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold font-mono border border-amber-500/30">
-                  ACTION REQUIRED
-                </span>
-              </div>
-              <p className="text-xs text-slate-300 m-0 mt-0.5">
-                Teams require executive review and approval for prioritized signal actions.
-              </p>
+              <strong>
+                {pendingApprovals.length} cross-functional escalation{pendingApprovals.length > 1 ? 's' : ''} awaiting executive steer
+              </strong>
+              <span>Teams require executive review and approval for prioritized signal actions.</span>
             </div>
           </div>
-          <Link
-            href="/functions"
-            className="shrink-0 px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition-all shadow-md flex items-center gap-1.5"
-          >
-            <span>Review Approvals Queue</span>
-            <ChevronRight className="w-3.5 h-3.5" />
+          <Link href="/functions" className="notice-banner-link">
+            <span>Review approvals queue</span>
+            <ChevronRight size={14} />
           </Link>
         </div>
       )}
 
-      {/* Daily Executive Intelligence Briefing Hero Card (REQ-P10-09) */}
-      <div className="mb-3.5 rounded-xl border border-[var(--primary)]/25 bg-[var(--primary)]/5 p-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="flex h-2 w-2 rounded-full bg-[var(--primary)] animate-pulse" />
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--primary)]">
-                Today's Executive Intelligence Summary
-              </span>
-            </div>
-            <p className="text-xs text-[var(--foreground)] m-0 leading-relaxed">
-              MetaRadar continuously monitors <strong>8 authoritative & discovery sources</strong>, validated <strong>{overviewData.confluences_detected ?? 0} multi-source confluences</strong>, and flagged <strong>{criticalSignalsCount} high-urgency signals</strong> requiring functional attention.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-center">
-              <div className="text-sm font-bold font-mono text-[var(--foreground)]">{totalSignals}</div>
-              <div className="text-[9px] uppercase tracking-wider text-[var(--muted-foreground)]">Total Signals</div>
-            </div>
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-center">
-              <div className="text-sm font-bold font-mono text-[var(--priority-critical)]">{criticalSignalsCount}</div>
-              <div className="text-[9px] uppercase tracking-wider text-[var(--muted-foreground)]">High Priority</div>
-            </div>
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-center">
-              <div className="text-sm font-bold font-mono text-[var(--warning)]">{reviewSignalsCount}</div>
-              <div className="text-[9px] uppercase tracking-wider text-[var(--muted-foreground)]">Needs Review</div>
-            </div>
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-center">
-              <div className="text-sm font-bold font-mono text-[var(--accent)]">{leadershipSignalsCount}</div>
-              <div className="text-[9px] uppercase tracking-wider text-[var(--muted-foreground)]">Leadership</div>
-            </div>
-          </div>
-        </div>
+      {/* Daily Executive Intelligence Briefing line */}
+      <div className="briefing-strip">
+        <span className="briefing-dot" />
+        <span className="briefing-label">Today&apos;s briefing</span>
+        <p>
+          Monitoring <strong>8 sources</strong>, <strong>{overviewData.confluences_detected ?? 0} multi-source confluences</strong> validated,
+          and <strong>{criticalSignalsCount} high-urgency signals</strong> requiring functional attention.
+        </p>
       </div>
 
       {/* 1. Decision Context KPIs */}
-      <div className="kpi-grid mb-4">
+      <div className="kpi-grid">
         <KPI
           label="Active Signals"
           value={overviewData.active_signals ?? totalSignals}
@@ -1258,68 +1220,31 @@ export function DashboardPage() {
 
       {/* 2. Priority Signals: What Deserves Attention Right Now */}
       <div className="mb-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div className="section-head">
           <div>
-            <h2 className="text-base font-bold text-[var(--foreground)] m-0 flex items-center gap-2">
-              <Activity size={18} className="text-[var(--primary)]" />
-              <span>What Deserves Attention Right Now</span>
-            </h2>
-            <p className="text-xs text-[var(--muted-foreground)] m-0">
-              Ranked decision cards prioritizing critical therapeutic inflections and pending stakeholder reviews.
-            </p>
+            <h2>What deserves attention right now</h2>
+            <p>Ranked decision cards prioritizing critical therapeutic inflections and pending stakeholder reviews.</p>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="flex items-center gap-1 p-1 rounded-lg bg-[var(--surface-secondary)] border border-[var(--border)] text-xs">
-              <button
-                type="button"
-                onClick={() => setOverviewTab('all')}
-                className={`px-2.5 py-1 rounded-md font-semibold transition ${
-                  overviewTab === 'all'
-                    ? 'bg-[var(--surface)] text-[var(--foreground)] shadow-xs'
-                    : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
-                }`}
-              >
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="seg-tabs" role="group" aria-label="Filter overview signals">
+              <button type="button" aria-pressed={overviewTab === 'all'} onClick={() => setOverviewTab('all')}>
                 All ({totalSignals})
               </button>
-              <button
-                type="button"
-                onClick={() => setOverviewTab('critical')}
-                className={`px-2.5 py-1 rounded-md font-semibold transition ${
-                  overviewTab === 'critical'
-                    ? 'bg-[var(--surface)] text-[var(--priority-critical)] shadow-xs'
-                    : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
-                }`}
-              >
+              <button type="button" aria-pressed={overviewTab === 'critical'} onClick={() => setOverviewTab('critical')}>
                 Critical ({criticalSignalsCount})
               </button>
-              <button
-                type="button"
-                onClick={() => setOverviewTab('review')}
-                className={`px-2.5 py-1 rounded-md font-semibold transition ${
-                  overviewTab === 'review'
-                    ? 'bg-[var(--surface)] text-[var(--warning)] shadow-xs'
-                    : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
-                }`}
-              >
-                Pending Review ({reviewSignalsCount})
+              <button type="button" aria-pressed={overviewTab === 'review'} onClick={() => setOverviewTab('review')}>
+                Pending review ({reviewSignalsCount})
               </button>
-              <button
-                type="button"
-                onClick={() => setOverviewTab('leadership')}
-                className={`px-2.5 py-1 rounded-md font-semibold transition ${
-                  overviewTab === 'leadership'
-                    ? 'bg-[var(--surface)] text-[var(--accent)] shadow-xs'
-                    : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
-                }`}
-              >
+              <button type="button" aria-pressed={overviewTab === 'leadership'} onClick={() => setOverviewTab('leadership')}>
                 Leadership ({leadershipSignalsCount})
               </button>
             </div>
 
             <Link
               href="/signals"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)] hover:underline ml-2"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline"
             >
               <span>View all signals</span>
               <ChevronRight size={14} />

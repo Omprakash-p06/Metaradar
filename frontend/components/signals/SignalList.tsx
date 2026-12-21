@@ -119,14 +119,11 @@ export function SignalList() {
         detail="Evidence-grounded competitive intelligence parsed, scored, and routed for decisive action."
       />
 
-      {/* Decision Intelligence Filter Toolbar */}
-      <div className="p-4 rounded-[var(--radius-md,8px)] bg-[var(--surface)] border border-[var(--border)] mb-5 flex flex-col gap-3.5">
-        {/* Priority and Function Filter Buttons */}
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-xs font-semibold text-[var(--muted-foreground)] mr-1">
-              Priority:
-            </span>
+      {/* Filter toolbar */}
+      <div className="filter-toolbar">
+        <div className="filter-row">
+          <div className="filter-group" role="group" aria-label="Filter by priority">
+            <span className="filter-label">Priority</span>
             {[
               { label: 'All', val: '' },
               { label: 'Critical', val: 'CRITICAL' },
@@ -137,77 +134,67 @@ export function SignalList() {
               <button
                 key={val}
                 type="button"
+                aria-pressed={severityFilter === val}
                 onClick={() => setSeverityFilter(val)}
-                className={`px-2.5 py-1 rounded text-xs font-semibold border transition-all ${
-                  severityFilter === val
-                    ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
-                    : 'bg-[var(--surface-secondary)] text-[var(--muted-foreground)] border-[var(--border)] hover:text-[var(--foreground)]'
-                }`}
+                className="filter-chip"
               >
                 {label}
               </button>
             ))}
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--surface-secondary)] text-xs text-[var(--foreground)]">
-              <Search size={13} className="text-[var(--muted-foreground)]" />
+          <div className="filter-group">
+            <label className="filter-search">
+              <Search size={13} />
               <input
                 type="text"
                 placeholder="Search signals, therapies, trials..."
+                aria-label="Search signals"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="bg-transparent border-0 outline-none text-xs text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] w-44 sm:w-56"
               />
-            </div>
+            </label>
 
-            <button
-              onClick={() => loadSignals()}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded text-xs font-semibold border border-[var(--border)] bg-[var(--surface-secondary)] text-[var(--foreground)] hover:border-[var(--primary)] transition"
-            >
+            <button type="button" onClick={() => loadSignals()} className="filter-button">
               <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
               <span>Refresh</span>
             </button>
           </div>
         </div>
 
-        {/* Secondary Dimension Filters: Function, Source Authority, Review Status */}
-        <div className="flex items-center gap-3 pt-2.5 border-t border-[var(--border)] flex-wrap text-xs">
-          <div className="flex items-center gap-1.5">
-            <Network size={13} className="text-[var(--primary)] shrink-0" />
+        <div className="filter-row">
+          <div className="filter-group">
+            <span className="filter-label">Filters</span>
             <select
+              aria-label="Filter by function"
               value={functionFilter}
               onChange={(e) => setFunctionFilter(e.target.value)}
-              className="px-2 py-1 rounded border border-[var(--border)] bg-[var(--surface-secondary)] text-xs text-[var(--foreground)] outline-none"
+              className="filter-select"
             >
               <option value="">All Functions</option>
               <option value="regulatory">Regulatory Affairs</option>
               <option value="medical">Medical Affairs</option>
-              <option value="safety">Safety & PV</option>
-              <option value="market">Market Access & Pricing</option>
-              <option value="legal">Legal & IP</option>
+              <option value="safety">Safety &amp; PV</option>
+              <option value="market">Market Access &amp; Pricing</option>
+              <option value="legal">Legal &amp; IP</option>
             </select>
-          </div>
 
-          <div className="flex items-center gap-1.5">
-            <Shield size={13} className="text-[var(--success)] shrink-0" />
             <select
+              aria-label="Filter by credibility tier"
               value={authorityFilter}
               onChange={(e) => setAuthorityFilter(e.target.value)}
-              className="px-2 py-1 rounded border border-[var(--border)] bg-[var(--surface-secondary)] text-xs text-[var(--foreground)] outline-none"
+              className="filter-select"
             >
               <option value="">All Credibility Tiers</option>
-              <option value="authoritative">Authoritative Only (Regulatory, Registries, Journals)</option>
-              <option value="discovery">Discovery Only (NewsAPI, Web Feeds)</option>
+              <option value="authoritative">Authoritative Only</option>
+              <option value="discovery">Discovery Only</option>
             </select>
-          </div>
 
-          <div className="flex items-center gap-1.5">
-            <Globe size={13} className="text-[var(--muted-foreground)] shrink-0" />
             <select
+              aria-label="Filter by source"
               value={sourceFilter}
               onChange={(e) => setSourceFilter(e.target.value)}
-              className="px-2 py-1 rounded border border-[var(--border)] bg-[var(--surface-secondary)] text-xs text-[var(--foreground)] outline-none"
+              className="filter-select"
             >
               <option value="">All Sources</option>
               <option value="clinical_trials">ClinicalTrials.gov</option>
@@ -223,6 +210,7 @@ export function SignalList() {
 
           {(severityFilter || functionFilter || authorityFilter || sourceFilter || searchTerm) && (
             <button
+              type="button"
               onClick={() => {
                 setSeverityFilter('')
                 setFunctionFilter('')
@@ -230,9 +218,9 @@ export function SignalList() {
                 setSourceFilter('')
                 setSearchTerm('')
               }}
-              className="text-[11px] font-semibold text-[var(--primary)] hover:underline ml-auto"
+              className="filter-clear"
             >
-              Clear All Filters
+              Clear filters
             </button>
           )}
         </div>
