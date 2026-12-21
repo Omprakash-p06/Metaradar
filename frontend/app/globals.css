@@ -1097,7 +1097,7 @@ a { color: inherit; text-decoration: none; }
 .login-main { position: relative; display: flex; align-items: center; justify-content: center; padding: 56px 32px; }
 .login-theme-toggle { position: absolute; top: 20px; right: 24px; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--muted-foreground); }
 .login-theme-toggle:hover { color: var(--foreground); border-color: var(--border-strong); }
-.login-card { width: min(420px, 100%); }
+.login-card { width: min(420px, 100%); min-width: 0; }
 .login-card-head { margin-bottom: 20px; }
 .login-card-head h2 { margin: 0; font-family: var(--font-display); font-weight: 625; font-size: 34px; letter-spacing: -0.015em; line-height: 1.05; }
 .login-card-head p:last-child { margin: 6px 0 0; font-size: 13px; color: var(--muted-foreground); }
@@ -1148,7 +1148,7 @@ a { color: inherit; text-decoration: none; }
 .login-modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .login-modal-actions .login-secondary { width: auto; height: 34px; padding: 0 14px; }
 @media (max-width: 900px) {
-  .login-page { grid-template-columns: 1fr; }
+  .login-page { grid-template-columns: minmax(0, 1fr); }
   .login-brand { padding: 16px 20px; gap: 6px; }
   .login-lede, .login-brand-foot, .login-eyebrow { display: none; }
   .login-card-head h2 { font-size: 24px; }
