@@ -183,11 +183,9 @@ def create_presentation():
     p_sep.font.color.rgb = ACCENT_RED
     p_sep.space_after = Pt(6)
 
-    add_entry(tf1, "Sanjana Rathore B. (Lead)", "B.Pharm Final Year — Domain & Medical Affairs Lead", TEXT_WHITE, TEXT_MUTED, 9.5, 4)
-    add_entry(tf1, "Ishaaq Ahmed Khan", "B.Pharm — Treatment Maps & Clinical Lifecycles", TEXT_WHITE, TEXT_MUTED, 9.5, 4)
-    add_entry(tf1, "Usha Rathore", "B.Pharm — Red-Team Contradictions & Regulatory Affairs", TEXT_WHITE, TEXT_MUTED, 9.5, 4)
-    add_entry(tf1, "Omprakash Panda", "ISE / CSE — System Architecture & LangGraph Pipeline", TEXT_WHITE, TEXT_MUTED, 9.5, 4)
-    add_entry(tf1, "Veerendra Desai", "ISE / CSE — Vector Search (pgvector) & Infrastructure", TEXT_WHITE, TEXT_MUTED, 9.5, 4)
+    add_entry(tf1, "Omprakash Panda (1MS24IS411)", "Dept. of Information Science & Engineering, MSRIT", TEXT_WHITE, TEXT_MUTED, 9.5, 4)
+    add_entry(tf1, "Sindhu B L (1MS24IS413)", "Dept. of Information Science & Engineering, MSRIT", TEXT_WHITE, TEXT_MUTED, 9.5, 4)
+    add_entry(tf1, "Vittal GB (1MS23IS151)", "Dept. of Information Science & Engineering, MSRIT", TEXT_WHITE, TEXT_MUTED, 9.5, 4)
 
     # Right Box: 1-Line Problem, Headline Outcome & Scope
     add_card(s1, 6.75, 1.35, 5.98, 5.55)

@@ -30,11 +30,9 @@ The core failure of current solutions is **information fragmentation and ungroun
 | **Institute Name** | **MS Ramaiah Institute of Technology (MSRIT)**, Bangalore, Karnataka, India |
 | **Team Name** | **Team MetaRadar** |
 | **Faculty Sponsor** | **Dr. Pradeep Kumar / Faculty Advisory Board**, Dept. of Pharmacy Practice & Dept. of Computer Science and Engineering, MSRIT |
-| **Student Team Lead** | **Sanjana Rathore B.** (B.Pharm, Final Year) — Domain Lead & Medical Affairs Strategy |
-| **Team Member 2** | **Ishaaq Ahmed Khan** (B.Pharm) — Haemophilia Treatment Map & Clinical Lifecycles |
-| **Team Member 3** | **Usha Rathore** (B.Pharm) — Evidence Quality, Red-Team Contradictions & Regulatory Affairs |
-| **Team Member 4** | **Omprakash Panda** (ISE / CSE) — System Architecture, LangGraph Orchestration & Full-Stack Engine |
-| **Team Member 5** | **Veerendra Desai** (ISE / CSE) — Vector Search (pgvector), Database Architecture & Infrastructure Telemetry |
+| **Team Member 1** | **Omprakash Panda** (`1MS24IS411`) — Dept. of Information Science & Engineering, MSRIT |
+| **Team Member 2** | **Sindhu B L** (`1MS24IS413`) — Dept. of Information Science & Engineering, MSRIT |
+| **Team Member 3** | **Vittal GB** (`1MS23IS151`) — Dept. of Information Science & Engineering, MSRIT |
 
 ---
 
@@ -44,8 +42,7 @@ The core failure of current solutions is **information fragmentation and ungroun
 - **Institute**: MS Ramaiah Institute of Technology (MSRIT), Bangalore
 - **Team Name**: Team MetaRadar
 - **Faculty Sponsor**: Faculty Advisory Board, Dept. of Pharmacy Practice & CSE, MSRIT
-- **Team Lead**: Sanjana Rathore B. (B.Pharm)
-- **Team Members**: Ishaaq Ahmed Khan (B.Pharm), Usha Rathore (B.Pharm), Omprakash Panda (ISE/CSE), Veerendra Desai (ISE/CSE)
+- **Team Members**: Omprakash Panda (`1MS24IS411`), Sindhu B L (`1MS24IS413`), Vittal GB (`1MS23IS151`)
 - **Contact Email**: `team.metaradar@msrit.edu`
 
 ---
@@ -227,8 +224,7 @@ MetaRadar connects to **8 verified public and regulatory data sources** governed
 |-------|---------|
 | **College** | MS Ramaiah Institute of Technology (MSRIT), Bangalore, Karnataka, India |
 | **Team Name** | **Team MetaRadar** |
-| **Team Lead** | Sanjana Rathore B. (B.Pharm, Final Year) — Domain Lead & Medical Affairs Strategy |
-| **Members** | Ishaaq Ahmed Khan (B.Pharm) • Usha Rathore (B.Pharm) • Omprakash Panda (ISE/CSE) • Veerendra Desai (ISE/CSE) |
+| **Members** | Omprakash Panda (`1MS24IS411`) • Sindhu B L (`1MS24IS413`) • Vittal GB (`1MS23IS151`) |
 | **Project Title** | **MetaRadar** — Autonomous Evidence-Grounded Competitive Intelligence Radar for Rare Diseases |
 | **Platform Scope** | Rare Disease Competitive Intelligence Radar |
 
