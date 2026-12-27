@@ -432,10 +432,8 @@ This project is developed and utilized for the **Generative AI Lab** at **MS Ram
 **MS Ramaiah Institute of Technology (MSRIT), Bangalore, Karnataka, India**  
 *MetaRadar — Rare Disease Competitive Intelligence Radar*
 
-- **Sanjana Rathore B.** (Team Lead) — B.Pharm (Domain Owner, Medical Affairs Strategy, Clinical Endpoints)
-- **Ishaaq Ahmed Khan** — B.Pharm (Haemophilia Treatment Map, Asset Lifecycles, Expected Events FSM)
-- **Usha Rathore** — B.Pharm (Evidence Quality, Red-Team Contradictions, Safety & Access Context)
-- **Omprakash Panda** — ISE/CSE (System Architecture, Data Ingestion, LangGraph Orchestration, Full-Stack Engine)
-- **Veerendra Desai** — ISE/CSE (Vector Search, Database, Telemetry, Performance & Deployment)
+- **Omprakash Panda** (`1MS24IS411`) — Dept. of Information Science & Engineering, MSRIT
+- **Sindhu B L** (`1MS24IS413`) — Dept. of Information Science & Engineering, MSRIT
+- **Vittal GB** (`1MS23IS151`) — Dept. of Information Science & Engineering, MSRIT
 
 *Faculty Mentorship & Lab Supervision: Mrs. Subia Salma (Generative AI Lab Lead) & Faculty Advisory Board, Dept. of Pharmacy Practice & Dept. of Computer Science and Engineering, MSRIT*
