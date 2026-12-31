@@ -541,6 +541,7 @@ export interface AthenaStreamHandlers {
   onToken?: (delta: string) => void
   onDegraded?: (mode: string) => void
   onError?: (message: string) => void
+  onDone?: () => void
 }
 
 /**
@@ -660,6 +661,7 @@ export async function streamAthena(
   const reader = res.body.getReader()
   const decoder = new TextDecoder()
   let buffer = ''
+  let streamDone = false
 
   const dispatchFrame = (frame: string) => {
     let eventName = 'message'
@@ -698,24 +700,33 @@ export async function streamAthena(
         handlers.onError?.(typeof payload.message === 'string' ? payload.message : 'Generation failed mid-stream.')
         break
       case 'done':
+        streamDone = true
+        handlers.onDone?.()
+        break
       default:
         break
     }
   }
 
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) break
-    buffer += decoder.decode(value, { stream: true })
-    let frameEnd = buffer.indexOf('\n\n')
-    while (frameEnd !== -1) {
-      dispatchFrame(buffer.slice(0, frameEnd))
-      buffer = buffer.slice(frameEnd + 2)
-      frameEnd = buffer.indexOf('\n\n')
+  try {
+    while (!streamDone) {
+      const { done, value } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      let frameEnd = buffer.indexOf('\n\n')
+      while (frameEnd !== -1) {
+        dispatchFrame(buffer.slice(0, frameEnd))
+        buffer = buffer.slice(frameEnd + 2)
+        if (streamDone) break
+        frameEnd = buffer.indexOf('\n\n')
+      }
     }
+    // Flush any trailing frame not terminated by a blank line
+    if (!streamDone && buffer.trim().length > 0) dispatchFrame(buffer)
+    if (!streamDone) handlers.onDone?.()
+  } finally {
+    reader.cancel().catch(() => {})
   }
-  // Flush any trailing frame not terminated by a blank line
-  if (buffer.trim().length > 0) dispatchFrame(buffer)
 
   return undefined
 }

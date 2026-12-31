@@ -15,6 +15,7 @@ import {
   ExternalLink,
   Loader2,
   ArrowUp,
+  Square,
   BookOpen,
   ShieldCheck,
   Layers,
@@ -36,6 +37,7 @@ function modeLabel(meta: AthenaStreamMeta | null, degraded: boolean): string {
 
 export function AthenaWorkspace() {
   const [prompt, setPrompt] = useState('')
+  const [activeQuestion, setActiveQuestion] = useState('')
   const [phase, setPhase] = useState<AthenaPhase>('idle')
   const [answer, setAnswer] = useState('')
   const [meta, setMeta] = useState<AthenaStreamMeta | null>(null)
@@ -50,6 +52,16 @@ export function AthenaWorkspace() {
   ])
   const [signalsCount, setSignalsCount] = useState(4)
   const abortRef = useRef<AbortController | null>(null)
+  const tokenQueueRef = useRef<string>('')
+  const streamEndedRef = useRef<boolean>(false)
+  const drainTimerRef = useRef<number | null>(null)
+
+  const stopDrainTimer = () => {
+    if (drainTimerRef.current !== null) {
+      window.clearInterval(drainTimerRef.current)
+      drainTimerRef.current = null
+    }
+  }
 
   useEffect(() => {
     let active = true
@@ -64,23 +76,52 @@ export function AthenaWorkspace() {
     }
   }, [])
 
-  // Abort any in-flight stream on unmount
+  // Abort any in-flight stream and drain timer on unmount
   useEffect(() => {
     return () => {
       abortRef.current?.abort()
+      stopDrainTimer()
     }
   }, [])
 
   const busy = phase === 'thinking' || phase === 'streaming'
+
+  const ensureDrainLoop = (controller: AbortController) => {
+    if (drainTimerRef.current !== null) return
+    drainTimerRef.current = window.setInterval(() => {
+      if (controller.signal.aborted) {
+        stopDrainTimer()
+        return
+      }
+      const pending = tokenQueueRef.current
+      if (pending.length > 0) {
+        // Reveal ~14 chars every 16ms (~875 chars/sec) so buffered/canned chunks still stream visibly
+        const sliceLen = Math.min(pending.length, Math.max(8, Math.ceil(pending.length / 18)))
+        const nextChunk = pending.slice(0, sliceLen)
+        tokenQueueRef.current = pending.slice(sliceLen)
+        setPhase('streaming')
+        setAnswer((prev) => prev + nextChunk)
+        return
+      }
+      if (streamEndedRef.current) {
+        stopDrainTimer()
+        setPhase('done')
+      }
+    }, 16)
+  }
 
   const handleQuery = async (queryText?: string) => {
     const q = (queryText ?? prompt).trim()
     if (!q || busy) return
 
     abortRef.current?.abort()
+    stopDrainTimer()
     const controller = new AbortController()
     abortRef.current = controller
+    tokenQueueRef.current = ''
+    streamEndedRef.current = false
 
+    setActiveQuestion(q)
     setPhase('thinking')
     setError(null)
     setAnswer('')
@@ -93,18 +134,31 @@ export function AthenaWorkspace() {
         q,
         {
           onMeta: (m) => setMeta(m),
-          onToken: (delta) =>
-            setAnswer((prev) => {
-              if (prev.length === 0) setPhase('streaming')
-              return prev + delta
-            }),
+          onToken: (delta) => {
+            tokenQueueRef.current += delta
+            ensureDrainLoop(controller)
+          },
           onDegraded: () => setDegraded(true),
           onError: (message) => setStreamNotice(message),
+          onDone: () => {
+            streamEndedRef.current = true
+            if (tokenQueueRef.current.length === 0 && !controller.signal.aborted) {
+              stopDrainTimer()
+              setPhase('done')
+            }
+          },
         },
         controller.signal
       )
-      if (!controller.signal.aborted) setPhase('done')
+      streamEndedRef.current = true
+      if (tokenQueueRef.current.length === 0 && !controller.signal.aborted) {
+        stopDrainTimer()
+        setPhase('done')
+      }
     } catch (err) {
+      stopDrainTimer()
+      tokenQueueRef.current = ''
+      streamEndedRef.current = true
       if (err instanceof Error && err.name === 'AbortError') return
       setError(formatError(err, 'Athena synthesis query failed.'))
       setPhase('done')
@@ -180,23 +234,31 @@ export function AthenaWorkspace() {
                 onChange={(e) => setPrompt(e.target.value)}
                 disabled={busy}
               />
-              <button
-                type="submit"
-                className="btn btn-primary athena-submit"
-                disabled={!prompt.trim() || busy}
-              >
-                {busy ? (
-                  <>
-                    <Loader2 size={13} className="animate-spin" />
-                    <span>{phase === 'streaming' ? 'Streaming' : 'Thinking'}</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Ask Athena</span>
-                    <ArrowUp size={13} />
-                  </>
-                )}
-              </button>
+              {busy ? (
+                <button
+                  type="button"
+                  className="btn btn-primary athena-submit"
+                  onClick={() => {
+                    abortRef.current?.abort()
+                    stopDrainTimer()
+                    tokenQueueRef.current = ''
+                    streamEndedRef.current = true
+                    setPhase('done')
+                  }}
+                >
+                  <Square size={11} />
+                  <span>{phase === 'streaming' ? 'Stop' : 'Cancel'}</span>
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  className="btn btn-primary athena-submit"
+                  disabled={!prompt.trim()}
+                >
+                  <span>Ask Athena</span>
+                  <ArrowUp size={13} />
+                </button>
+              )}
             </div>
             <p className="athena-composer-note">
               <ShieldCheck size={11} />
@@ -226,10 +288,10 @@ export function AthenaWorkspace() {
                 <span className="athena-mode">{modeLabel(meta, degraded)}</span>
               </header>
 
-              {prompt && (
+              {activeQuestion && (
                 <p className="athena-result-question">
                   <span>Question</span>
-                  {prompt}
+                  {activeQuestion}
                 </p>
               )}
 

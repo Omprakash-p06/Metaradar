@@ -1681,21 +1681,29 @@ async def query_athena_stream(payload: AthenaQueryRequest, db: AsyncSession = De
         synth_count = sum(1 for c in citations if c.is_synthetic)
         logger.info(f"[ATHENA] Streaming evidence retrieved: {len(citations)} total ({live_count} live signals, {synth_count} test fixtures)")
 
+    async def _stream_text_chunks(text: str, chunk_size: int = 24, delay_s: float = 0.012) -> AsyncGenerator[str, None]:
+        """Yield progressive token deltas so buffered/canned responses still stream smoothly."""
+        for i in range(0, len(text), chunk_size):
+            yield _sse_event("token", {"t": text[i:i + chunk_size]})
+            await asyncio.sleep(delay_s)
+
     async def event_stream() -> AsyncGenerator[str, None]:
-        # Greeting short-circuit: intro in a single delta, zero citations
+        # Greeting short-circuit: stream intro progressively, zero citations
         if is_greeting:
             yield _sse_event("meta", {"evidence": [], "evidence_count": 0, "response_type": "assistant_intro"})
-            yield _sse_event("token", {"t": _ATHENA_INTRO})
+            async for ev in _stream_text_chunks(_ATHENA_INTRO):
+                yield ev
             yield _sse_event("done", {"response_type": "assistant_intro"})
-            logger.info(f"[ATHENA] Streaming greeting completed.")
+            logger.info("[ATHENA] Streaming greeting completed.")
             return
 
         # Zero-fabrication gate
         if not evidence_texts:
             yield _sse_event("meta", {"evidence": [], "evidence_count": 0, "response_type": "insufficient_evidence"})
-            yield _sse_event("token", {"t": _ATHENA_NO_EVIDENCE})
+            async for ev in _stream_text_chunks(_ATHENA_NO_EVIDENCE):
+                yield ev
             yield _sse_event("done", {"response_type": "insufficient_evidence"})
-            logger.info(f"[ATHENA] Streaming insufficient evidence completed.")
+            logger.info("[ATHENA] Streaming insufficient evidence completed.")
             return
 
         # Citations first — user sees the grounding evidence while tokens arrive
@@ -1757,9 +1765,8 @@ async def query_athena_stream(payload: AthenaQueryRequest, db: AsyncSession = De
             answer = clean_html_text(raw_ans)
             yield _sse_event("degraded", {"mode": "degraded_factual"})
             # Emit composed answer in small chunks so the UI still renders progressively.
-            for i in range(0, len(answer), 24):
-                yield _sse_event("token", {"t": answer[i:i + 24]})
-                await asyncio.sleep(0.01)
+            async for ev in _stream_text_chunks(answer):
+                yield ev
             logger.info(f"[ATHENA] Degraded stream completed ({len(answer)} chars).")
 
         yield _sse_event("done", {"response_type": response_type})
@@ -1768,9 +1775,8 @@ async def query_athena_stream(payload: AthenaQueryRequest, db: AsyncSession = De
         event_stream(),
         media_type="text/event-stream",
         headers={
-            "Cache-Control": "no-cache",
+            "Cache-Control": "no-cache, no-transform",
             "X-Accel-Buffering": "no",
-            "Connection": "keep-alive",
         },
     )
 
