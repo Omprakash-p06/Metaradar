@@ -361,7 +361,7 @@ def create_presentation():
     p2.font.color.rgb = SUCCESS_GREEN
     p2.space_after = Pt(4)
     add_entry(tf_b2, "11-Node LangGraph", "Ingest -> Validate -> Embed -> NLP -> Ontology -> Confluence -> Lifecycle -> RedTeam -> Missing -> Synthesize -> Calibrate.", TEXT_WHITE, TEXT_MUTED, 8.5, 2)
-    add_entry(tf_b2, "Local Gemma 3 4B", "Offline private LLM via GGUF/Ollama + Grok fallback (gated by privacy gate).", TEXT_WHITE, TEXT_MUTED, 8.5, 2)
+    add_entry(tf_b2, "Local Gemma 4 E2B", "Offline private LLM via GGUF/Ollama + Grok fallback (gated by privacy gate).", TEXT_WHITE, TEXT_MUTED, 8.5, 2)
     add_entry(tf_b2, "BART-Large-MNLI", "Zero-shot NLI for 19 contradiction rules.", TEXT_WHITE, TEXT_MUTED, 8.5, 2)
 
     # Box 3: Frontend & Governance
@@ -484,7 +484,7 @@ def create_presentation():
 
     add_entry(tf9, "Risk 2: AI Hallucinations in High Stakes", "Mitigation: Strict epistemic labeling ([FACT] vs [SPECULATION]), zero ungrounded generation, and 100% clickable primary citation URLs.", TEXT_WHITE, TEXT_MUTED, 9.2, 6)
 
-    add_entry(tf9, "Risk 3: Information Security & Data Leaks", "Mitigation: Local Gemma 3 4B offline execution + mandatory PII/PHI scrubber + validate_privacy_gate blocking non-public payloads.", TEXT_WHITE, TEXT_MUTED, 9.2, 6)
+    add_entry(tf9, "Risk 3: Information Security & Data Leaks", "Mitigation: Local Gemma 4 E2B offline execution + mandatory PII/PHI scrubber + validate_privacy_gate blocking non-public payloads.", TEXT_WHITE, TEXT_MUTED, 9.2, 6)
 
     add_entry(tf9, "Risk 4: Regulatory Decision Compliance", "Mitigation: Physical PostgreSQL WORM trigger prevents any mutation or deletion of audit logs, guaranteeing tamper-proof compliance.", TEXT_WHITE, TEXT_MUTED, 9.2, 4)
 
@@ -538,7 +538,7 @@ def create_presentation():
 
     add_entry(tf11, "1. Autonomous, Not Just a Chatbot", "MetaRadar is a 24/7 autonomous 11-node intelligence pipeline that actively monitors 8 sources, clusters 48h confluences, and spots missing trial disclosures without requiring manual prompts.", HIGHLIGHT_CYAN, TEXT_WHITE, 9.8, 10)
 
-    add_entry(tf11, "2. 100% Grounded & Epistemically Honest", "Every claim is strictly tagged [FACT] vs [SPECULATION] with clickable links to PubMed PMIDs, NCT IDs, and FDA dossiers. Runs privately on Local Gemma 3 with zero hallucination risk.", HIGHLIGHT_CYAN, TEXT_WHITE, 9.8, 10)
+    add_entry(tf11, "2. 100% Grounded & Epistemically Honest", "Every claim is strictly tagged [FACT] vs [SPECULATION] with clickable links to PubMed PMIDs, NCT IDs, and FDA dossiers. Runs privately on Local Gemma 4 with zero hallucination risk.", HIGHLIGHT_CYAN, TEXT_WHITE, 9.8, 10)
 
     add_entry(tf11, "3. Complete Decision Governance", "Intelligence without action is useless. MetaRadar delivers Four-Question Decision Briefs with role-scoped ownership and an immutable WORM executive sign-off queue.", HIGHLIGHT_CYAN, TEXT_WHITE, 9.8, 4)
 

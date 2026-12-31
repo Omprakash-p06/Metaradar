@@ -214,7 +214,7 @@ def generate_svg() -> str:
         <tspan x="0" y="127" fill="#CBD5E1">(ClinicalTrials.gov v2, PubMed, OpenFDA, EMA RSS, BioPharma Dive, Fierce Pharma, ET Pharma, NewsAPI). Data passes an automated</tspan>
         <tspan x="0" y="156" fill="#CBD5E1">dual-layer PII/PHI redaction engine into a 10-node LangGraph orchestration pipeline. Signals are vectorized with FastEmbed (384-dim)</tspan>
         <tspan x="0" y="185" fill="#CBD5E1">into PostgreSQL pgvector (HNSW), clustered across a 48h Confluence Radar, and cross-examined by a zero-shot NLI contradiction engine</tspan>
-        <tspan x="0" y="214" fill="#CBD5E1">(BART-Large-MNLI) across 19 biopharma consistency rules. Local inference runs on-premises via Gemma 3 4B, with external</tspan>
+        <tspan x="0" y="214" fill="#CBD5E1">(BART-Large-MNLI) across 19 biopharma consistency rules. Local inference runs on-premises via Gemma 4 E2B, with external</tspan>
         <tspan x="0" y="243" fill="#CBD5E1">transmissions governed by an immutable Grok privacy gate permitting only public/synthetic data off-premises.</tspan>
 
         <tspan x="0" y="283" fill="#38BDF8" font-weight="800">Results &amp; Conclusion: </tspan>
@@ -261,7 +261,7 @@ def generate_svg() -> str:
     <!-- Header Bar -->
     <path d="M 0 16 Q 0 0 16 0 L 3264 0 Q 3280 0 3280 16 L 3280 64 L 0 64 Z" fill="#1E293B" />
     <rect x="24" y="16" width="8" height="32" rx="4" fill="#06B6D4" />
-    <text x="44" y="39" fill="#FFFFFF" font-size="26" font-weight="800" letter-spacing="1">SYSTEM ARCHITECTURE: 8-CONNECTOR INGESTION, ON-PREMISES GEMMA 3 4B &amp; GROK PRIVACY GATE</text>
+    <text x="44" y="39" fill="#FFFFFF" font-size="26" font-weight="800" letter-spacing="1">SYSTEM ARCHITECTURE: 8-CONNECTOR INGESTION, ON-PREMISES GEMMA 4 E2B &amp; GROK PRIVACY GATE</text>
 
     <!-- Embedded Architecture Visual -->
     <image href="{arch_b64}" x="30" y="75" width="2200" height="755" preserveAspectRatio="xMidYMid meet" />
@@ -272,7 +272,7 @@ def generate_svg() -> str:
       <rect x="0" y="0" width="980" height="235" rx="14" fill="#111A2E" stroke="#06B6D4" stroke-width="1.5" />
       <text x="24" y="38" fill="#38BDF8" font-size="22" font-weight="800">1. Dual-Engine On-Premises Inference</text>
       <text x="24" y="74" fill="#CBD5E1" font-size="17">Primary synthesis executes strictly on local hardware using</text>
-      <text x="24" y="102" fill="#FFFFFF" font-weight="700" font-size="18">Local Gemma 3 4B-IT (GGUF / Ollama)</text>
+      <text x="24" y="102" fill="#FFFFFF" font-weight="700" font-size="18">Local Gemma 4 E2B-IT (GGUF / Ollama)</text>
       <text x="24" y="132" fill="#CBD5E1" font-size="17">budgeted within 4GB VRAM. Zero raw data egresses</text>
       <text x="24" y="160" fill="#CBD5E1" font-size="17">the biopharmaceutical sponsor boundary.</text>
       <rect x="24" y="180" width="280" height="34" rx="6" fill="#06B6D4" fill-opacity="0.2" />
@@ -467,7 +467,7 @@ def generate_svg() -> str:
         <tspan fill="#38BDF8" font-weight="800">Minute 1 (0:00-1:00): </tspan>The Decentralized Trial Dilemma (Siloed Data, Hallucinations, No Governance).
       </text>
       <text x="30" y="145" fill="#E2E8F0" font-size="17">
-        <tspan fill="#38BDF8" font-weight="800">Minute 2 (1:00-2:00): </tspan>System Architecture, Local Gemma 3 4B &amp; Grok Hardware Privacy Gate.
+        <tspan fill="#38BDF8" font-weight="800">Minute 2 (1:00-2:00): </tspan>System Architecture, Local Gemma 4 E2B &amp; Grok Hardware Privacy Gate.
       </text>
       <text x="30" y="195" fill="#E2E8F0" font-size="17">
         <tspan fill="#38BDF8" font-weight="800">Minute 3 (2:00-3:00): </tspan>10-Node LangGraph Pipeline, 48h Confluence Radar &amp; NLI Red-Team.

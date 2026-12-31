@@ -720,7 +720,7 @@ export function SignalDetailWorkspace({
           </div>
 
           <div className="pt-3 border-t border-[var(--border)] flex items-center justify-between text-[11px] text-[var(--muted-foreground)]">
-            <span>Model: {signal.model_metadata?.model || 'Local Gemma 3'}</span>
+            <span>Model: {signal.model_metadata?.model || 'Local Gemma 4 E2B'}</span>
             <span className="font-mono">{signal.scoring_model_version || 'haemophilia_v2.0'}</span>
           </div>
         </div>

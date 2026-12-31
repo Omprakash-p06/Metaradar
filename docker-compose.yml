@@ -105,8 +105,8 @@ services:
     depends_on:
       - backend
 
-  # Ollama sidecar -- hosts Gemma 3 4B (Q4 int4) for local LLM inference (D-09, D-10)
-  # On first run: docker exec metaradar-ollama ollama pull gemma3:4b
+  # Ollama sidecar -- hosts Gemma 4 E2B (google/gemma-4-E2B) for local LLM inference (D-09, D-10)
+  # On first run: docker exec metaradar-ollama ollama pull gemma4:e2b
   # VRAM budget: ~2.8 GB weights + KV cache fits RTX 3050 4 GB (MAX_CONTEXT_TOKENS=2048)
   ollama:
     image: ollama/ollama:latest

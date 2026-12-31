@@ -364,7 +364,7 @@ Layer 4 — Delivery (UI):
 | **Vector Store** | PostgreSQL 16 + pgvector | HNSW-indexed 384-dim embeddings for sub-250ms semantic search across all ingested signals. |
 | **AI Reasoning DAG** | LangGraph (Python) | 11-node stateful execution graph orchestrating all intelligence operations with full state persistence. |
 | **Contradiction Engine** | BART-Large-MNLI | Zero-shot NLI to detect entailment/contradiction between new claims and clinical baselines. |
-| **LLM Reasoning** | Local Gemma-3 4B GGUF | Local LLM execution option for Athena Copilot — no external transmission of proprietary data. |
+| **LLM Reasoning** | Local Gemma-4 E2B GGUF | Local LLM execution option for Athena Copilot — no external transmission of proprietary data. |
 | **Streaming Copilot** | FastAPI + SSE | Token-by-token answer streaming with inline citation pills opening primary source modals. |
 | **Governance & Audit** | PostgreSQL trigger | Physical WORM trigger (`block_audit_log_mutation`) prevents any UPDATE/DELETE on audit records. |
 | **Frontend** | Next.js 16 App Router | 13 workspaces, ⌘K semantic search, 3D holographic profile cards, live source health telemetry. |
@@ -374,7 +374,7 @@ Layer 4 — Delivery (UI):
 **Algorithms & Models (high-level)**:
 - *Deterministic Priority Scoring*: `Score = Novelty[0–25] + Clinical[0–30] + Regulatory[0–25] + Recency[0–20]` where Recency uses a 72-hour half-life exponential decay. Every score is fully explainable — no black box.
 - *BART-Large-MNLI*: Facebook's MNLI-tuned BART model for zero-shot natural language inference without task-specific fine-tuning. Used to classify claim pairs as Entailment / Neutral / Contradiction.
-- *Local Gemma-3 4B GGUF*: Quantized offline LLM for Athena Copilot reasoning. Falls back to Grok API when internet-connected and user opts in.
+- *Local Gemma-4 E2B GGUF*: Quantized offline LLM for Athena Copilot reasoning. Falls back to Grok API when internet-connected and user opts in.
 - *Sentence-Transformers (all-MiniLM-L6-v2)*: 384-dim sentence embeddings for semantic similarity and novelty scoring via pgvector cosine distance.
 
 **Data Sources (high-level)**:
@@ -424,7 +424,7 @@ Layer 4 — Delivery (UI):
 
 - Public APIs (especially NewsAPI) impose hourly rate limits → mitigated via `SourceScheduler` with randomized jitter and cached fallback snapshot fixtures.
 - BART-Large-MNLI requires ~1.2GB RAM; on low-memory machines (< 4GB), falls back to keyword contradiction heuristics.
-- Local Gemma-3 4B GGUF has ~4–8s first-token latency on CPU-only machines → mitigated with async `run_in_executor` and SSE streaming to avoid blocking the event loop.
+- Local Gemma-4 E2B GGUF has ~4–8s first-token latency on CPU-only machines → mitigated with async `run_in_executor` and SSE streaming to avoid blocking the event loop.
 
 #### 1 Concrete Example Walkthrough (Input → Output)
 
@@ -560,7 +560,7 @@ $$\text{Priority Score} = \text{Novelty } [0\text{–}25] + \text{Clinical Signi
 | **Scientific Validation** | Accepts user premise blindly. No pushback. | No contradiction detection. | **Red-Team Contradiction Engine** actively surfaces conflicting clinical endpoints and real-world cohort data. |
 | **Missing Milestones** | Only reports what happened. | Only reports what happened. | **Missing Signal FSM Tracker** flags promised trials that failed to read out on time — silence becomes an alert. |
 | **Cross-Functional Steer** | No role scoping or workflow. | Static email distribution. | **7-Persona Scoped RBAC + Executive Leadership Approval Workflow** with immutable audit trails. |
-| **Deployment Privacy** | Cloud API lock-in. Data sent externally. | Cloud vendor lock-in. | **Local LLM Execution Available** (Local Gemma-3 4B GGUF) or Hybrid Grok API with privacy gate. No patient data leaves the environment. |
+| **Deployment Privacy** | Cloud API lock-in. Data sent externally. | Cloud vendor lock-in. | **Local LLM Execution Available** (Local Gemma-4 E2B GGUF) or Hybrid Grok API with privacy gate. No patient data leaves the environment. |
 | **Autonomous Operation** | Requires human prompting for each query. | Manual monitoring. | **Continuous background ingestion** with autonomous scheduling, circuit breakers, and source health telemetry. |
 | **Epistemic Honesty** | Blends facts with opinions. | No classification. | Every claim tagged `[FACT]`, `[INTERPRETATION]`, or `[SPECULATION]`. Speculation never presented as fact. |
 | **Domain Specificity** | Generic — no pharma/hemophilia ontology. | Generic keyword alerts. | **Curated Haemophilia Knowledge Layer** with canonical assets, therapy modalities, lifecycle states, and Red-Team evidence checks A–S. |

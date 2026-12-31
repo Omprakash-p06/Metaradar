@@ -24,14 +24,14 @@ import {
 type AthenaPhase = 'idle' | 'thinking' | 'streaming' | 'done'
 
 function modeLabel(meta: AthenaStreamMeta | null, degraded: boolean): string {
-  if (!meta) return 'Gemma 3 reasoning'
+  if (!meta) return 'Gemma 4 reasoning'
   switch (meta.response_type) {
     case 'assistant_intro':
       return 'Assistant intro'
     case 'insufficient_evidence':
       return 'No grounding evidence'
     default:
-      return degraded ? 'Degraded factual' : 'Gemma 3 reasoning'
+      return degraded ? 'Degraded factual' : 'Gemma 4 reasoning'
   }
 }
 
@@ -186,7 +186,7 @@ export function AthenaWorkspace() {
             <h2>Ask anything about the clinical landscape.</h2>
             <p className="athena-lede">
               Athena searches the 384-dimensional evidence index, applies PII/PHI scrubbing, and
-              synthesizes answers using local Gemma 3 or privacy-gated fallback.
+              synthesizes answers using local Gemma 4 or privacy-gated fallback.
             </p>
           </div>
 

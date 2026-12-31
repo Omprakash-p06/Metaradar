@@ -68,3 +68,6 @@ scratch/
 ieee-report/
 IEEE report/
 
+# GSD planning workspace (local only)
+.planning/
+
