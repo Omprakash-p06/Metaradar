@@ -300,7 +300,7 @@
         <g transform="translate(14, 38)">
           <!-- Gemma -->
           <rect width="287" height="82" rx="6" fill="#1e1b4b" stroke="#8b5cf6" stroke-width="0.8"/>
-          <text x="12" y="20" fill="#c4b5fd" font-size="11" font-weight="700">Local Gemma 3 4B GGUF</text>
+          <text x="12" y="20" fill="#c4b5fd" font-size="11" font-weight="700">Local Gemma 4 E2B GGUF</text>
           <text x="12" y="36" fill="#94a3b8" font-size="9.5">Local LLM Execution Available</text>
           <text x="12" y="50" fill="#94a3b8" font-size="9">llama-cpp-python · Thread-safe executor</text>
           <text x="12" y="68" fill="#38bdf8" font-size="8.5">Local inference option — no external LLM transmission</text>

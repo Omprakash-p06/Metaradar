@@ -23,7 +23,7 @@ async def test_case_a_gemma_available():
         return Response(
             200,
             json={
-                "model": "gemma3:4b",
+                "model": "gemma4:e2b",
                 "response": json.dumps({
                     "what_changed": "Significant haemophilia signal identified across 1 evidence excerpts.",
                     "why_it_matters": "Directly impacts therapeutic landscape.",

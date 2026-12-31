@@ -166,5 +166,5 @@ Before public presentation, review these common deployment pitfalls:
 All changes made for cloud deployment are strictly additive and backward-compatible:
 - Running `python start.py` locally starts PostgreSQL, Redis, FastAPI, and Next.js exactly as before.
 - Local tests (`pytest`) run and pass against SQLite or local PostgreSQL.
-- Local LLM inference via Ollama / Gemma 3 4B remains the default local behavior (`LLM_PROVIDER=local`).
+- Local LLM inference via Ollama / Gemma 4 E2B remains the default local behavior (`LLM_PROVIDER=local`).
 - Grok fallback code is preserved untouched for development environments (`ENABLE_GROK_FALLBACK=false` in cloud).

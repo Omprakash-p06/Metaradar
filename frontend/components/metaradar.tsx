@@ -2688,13 +2688,13 @@ export function IntelligencePage() {
           </div>
           <h2>Ask anything about the clinical landscape.</h2>
           <p className="muted">
-            Athena searches the 384-dimensional vector space, applies PII/PHI scrubbing, and synthesizes answers using local Gemma 3 or privacy-gated fallback.
+            Athena searches the 384-dimensional vector space, applies PII/PHI scrubbing, and synthesizes answers using local Gemma 4 or privacy-gated fallback.
           </p>
 
           <div className="prompt-list">
             <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--signal)] mb-1">
               <Sparkles size={12} />
-              <span>Synthesized from {signalsCount} Active Signals (Gemma 3)</span>
+              <span>Synthesized from {signalsCount} Active Signals (Gemma 4)</span>
             </div>
             {suggestedQueries.map((q) => (
               <button key={q} onClick={() => { setPrompt(q); handleAsk(q); }}>

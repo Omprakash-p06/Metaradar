@@ -757,7 +757,7 @@ export async function getAthenaSuggestedQuestions(
         'What are the EMA CHMP 5-year safety conclusions regarding vector shedding and liver transaminitis?',
       ],
       signals_count: 4,
-      generated_by: 'gemma_3_4b',
+      generated_by: 'gemma_4_e2b',
       landscape: 'haemophilia',
     }
   }

@@ -192,7 +192,7 @@ const ARCHITECTURE = [
   { icon: Database, label: 'Database stack', value: 'PostgreSQL 16 + pgvector (384-dim)' },
   { icon: Server, label: 'Frontend framework', value: 'Next.js 16 (App Router) + React 19' },
   { icon: Server, label: 'Backend framework', value: 'FastAPI 0.110+ (Async / Structlog)' },
-  { icon: Cpu, label: 'Primary LLM engine', value: 'Gemma 3 4B (Ollama / local)' },
+  { icon: Cpu, label: 'Primary LLM engine', value: 'Gemma 4 E2B (Ollama / local)' },
   { icon: Cpu, label: 'Vector embeddings', value: 'all-MiniLM-L6-v2 (384-dim)' },
   { icon: ShieldCheck, label: 'Privacy scrubber gate', value: 'PII/PHI sanitization active', ok: true },
   { icon: Radio, label: 'Caching layer', value: 'Redis 7.2 semantic cache' },

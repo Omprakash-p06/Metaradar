@@ -66,7 +66,7 @@ Whenever you show any screen, follow this simple 3-step rhythm:
 
 ```
 ┌───────────────────────────────────────────────────────────────────────────────────────────────┐
-│ [≡] MetaRadar | User: TM (Medical Affairs)  🟢 Local Gemma 3  [Ingest Data] [🔍 ⌘K] [🔔] [🌙/☀️]│
+│ [≡] MetaRadar | User: TM (Medical Affairs)  🟢 Local Gemma 4  [Ingest Data] [🔍 ⌘K] [🔔] [🌙/☀️]│
 ├──────────────┬────────────────────────────────────────────────────────────────────────────────┤
 │ DECISION     │                                                                                │
 │ • Overview   │                                                                                │
@@ -87,7 +87,7 @@ Whenever you show any screen, follow this simple 3-step rhythm:
 │ • Logs (WORM)│                                                                                │
 │ • Settings   │                                                                                │
 ├──────────────┴────────────────────────────────────────────────────────────────────────────────┤
-│ 🟢 Database: Live  |  🛡️ Privacy Scrubber: Active  |  🧠 Local Gemma 3 Reasoning Live        │
+│ 🟢 Database: Live  |  🛡️ Privacy Scrubber: Active  |  🧠 Local Gemma 4 Reasoning Live        │
 └───────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -219,7 +219,7 @@ Whenever you show any screen, follow this simple 3-step rhythm:
 ├───────────────────────────────────────────────────────────────────────────────────────────────┤
 │ ┌───────────────────────────────────────────┐ ┌─────────────────────────────────────────────┐ │
 │ │ 🧠 ASK ANYTHING ABOUT THE DRUG LANDSCAPE  │ │ 🤖 ATHENA FACT-CHECKED ANSWER               │ │
-│ │ Ask Athena searches our database, cleans  │ │ [Badge: Local Gemma 3 Reasoning]            │ │
+│ │ Ask Athena searches our database, cleans  │ │ [Badge: Local Gemma 4 Reasoning]            │ │
 │ │ all private data, and gives fact-checked  │ │                                             │ │
 │ │ answers using local offline AI.           │ │ In Phase 3 clinical trials, Mim8           │ │
 │ │                                           │ │ [MIM-eight] achieved zero bleeds in 95% of  │ │
@@ -237,7 +237,7 @@ Whenever you show any screen, follow this simple 3-step rhythm:
 
 #### Plain-English Glossary for this Tab
 - **Ask Athena**: Our smart assistant that answers medical questions using only verified data.
-- **Local Gemma 3**: Google's open AI model running privately inside our server without sending data to the public internet.
+- **Local Gemma 4**: Google's open AI model running privately inside our server without sending data to the public internet.
 - **Word-by-Word Streaming**: The text appears smoothly on screen in real time with zero waiting lag.
 - **Verified Source Links**: Direct clickable links to real trial IDs and scientific papers.
 
@@ -245,7 +245,7 @@ Whenever you show any screen, follow this simple 3-step rhythm:
 
 > *"This is **Ask Athena**—our clinical intelligence assistant.  
 > 
-> Unlike ChatGPT, Athena **never makes up fake trial IDs or false claims**. It runs on **Local Gemma 3** [JEM-uh three] completely offline inside our system.  
+> Unlike ChatGPT, Athena **never makes up fake trial IDs or false claims**. It runs on **Local Gemma 4** [JEM-uh three] completely offline inside our system.  
 > 
 > Let us click this prompt: *'How does Mim8 [MIM-eight] zero-bleed data compare with competitor factor shots?'*  
 > 
@@ -622,13 +622,13 @@ Whenever you show any screen, follow this simple 3-step rhythm:
 │ • Web Frontend: Next.js 16 + React 19                                                         │
 │ • API Backend:  FastAPI + Python 3.11                                                         │
 │ • Database:     PostgreSQL 16 + Vector Search + Redis Cache                                   │
-│ • AI Engine:    Local Gemma 3 (Running Privately on Server)                                   │
+│ • AI Engine:    Local Gemma 4 (Running Privately on Server)                                   │
 └───────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 #### Plain-English Glossary for this Tab
 - **User Roles**: Lets you switch between the 6 different team views with 1 click.
-- **Local Gemma 3**: Proves the AI is running privately on local hardware with zero external data leaks.
+- **Local Gemma 4**: Proves the AI is running privately on local hardware with zero external data leaks.
 
 #### Spoken Presenter Script (Read Out Loud)
 
@@ -722,7 +722,7 @@ Follow this exact 3-minute sequence during your live pitch:
 | # | Tough Question from Judges | Your Simple, Confident Answer |
 |---|---------------------------|-------------------------------|
 | **1** | *"How do you prevent the AI from making up fake data?"* | *"MetaRadar separates facts from opinions. Facts are extracted directly from primary text and labeled `[FACT]`. Every statement in Athena has a clickable link to a real PubMed PMID or trial ID."* |
-| **2** | *"Is private enterprise data safe from leaking to cloud AI?"* | *"100% safe. MetaRadar runs **Local Gemma 3** [JEM-uh three] completely offline on local hardware. No private data is ever sent to public AI servers."* |
+| **2** | *"Is private enterprise data safe from leaking to cloud AI?"* | *"100% safe. MetaRadar runs **Local Gemma 4** [JEM-uh three] completely offline on local hardware. No private data is ever sent to public AI servers."* |
 | **3** | *"How is this different from a standard RSS news feed?"* | *"An RSS feed just dumps raw text. MetaRadar groups news across 8 sources in 48 hours, catches conflicting claims using AI, spots missing trial disclosures, and delivers Four-Question Decision Briefs with leadership approvals."* |
 | **4** | *"Why did you use math for priority scoring instead of asking an AI?"* | *"AI scores change unpredictably every time you ask. Our 4-factor math formula (Novelty + Clinical + Regulatory + Freshness) is 100% transparent, explainable, and consistent."* |
 | **5** | *"What happens if an external website goes down?"* | *"All connectors have automatic safety retries and rate governors. If a site is down, MetaRadar serves saved records without crashing."* |

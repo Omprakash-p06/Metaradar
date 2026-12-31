@@ -104,7 +104,7 @@ class Settings(BaseSettings):
 
     # LLM Provider & Hardware Settings
     LLM_PROVIDER: str = "local"  # local | xai | auto
-    LOCAL_LLM_MODEL: str = "google/gemma-3-4b-it"
+    LOCAL_LLM_MODEL: str = "google/gemma-4-E2B"
     LLM_DEVICE: str = "auto"
     LLM_DTYPE: str = "int4"
     MAX_CONTEXT_TOKENS: int = 2048
@@ -133,7 +133,7 @@ class Settings(BaseSettings):
 
     # Ollama Sidecar
     OLLAMA_HOST: str = "http://localhost:11434"
-    OLLAMA_MODEL: str = "gemma3:4b"   # matches LOCAL_LLM_MODEL name in Ollama registry
+    OLLAMA_MODEL: str = "gemma4:e2b"   # matches LOCAL_LLM_MODEL name in Ollama registry
 
     # Embedding Model Settings
     EMBEDDING_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"

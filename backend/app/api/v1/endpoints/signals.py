@@ -195,7 +195,7 @@ def _serialize_signal(s: Signal, approval_request: Optional[ApprovalRequest] = N
         confidence=confidence,
         confidence_type=confidence_type,
         generated_at=s.created_at,
-        model=model_metadata.model if model_metadata else "gemma-3-4b-it",
+        model=model_metadata.model if model_metadata else "gemma-4-E2B",
         mode=model_metadata.mode if model_metadata else "reasoning",
     )
 
@@ -1838,7 +1838,7 @@ async def get_athena_suggested_questions(
     return AthenaSuggestedQuestionsResponse(
         questions=questions[:4],
         signals_count=len(signals),
-        generated_by="gemma_3_4b",
+        generated_by="gemma_4_e2b",
         landscape="haemophilia",
     )
 

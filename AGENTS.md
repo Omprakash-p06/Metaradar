@@ -67,7 +67,7 @@ All agents are strictly governed by the mandatory global process standards defin
   - **Backend**: FastAPI 0.110+ (Python 3.11/3.13, Uvicorn, asyncpg, SQLAlchemy 2.0 AsyncSession, Pydantic v2).
   - **Database & Vectors**: PostgreSQL 16 + native `pgvector` extension (384-dimensional cosine distance for `sentence-transformers/all-MiniLM-L6-v2`).
   - **AI & Reasoning Layer**:
-    - Default local reasoning: **Gemma 3 4B Instruct** via local LLM runtime (`LLM_PROVIDER=local`).
+    - Default local reasoning: **Gemma 4 E2B** (`google/gemma-4-E2B`) via local LLM runtime (`LLM_PROVIDER=local`).
     - Cloud deployment adapter: **Google Gemini 2.5 Flash** (`gemini-2.5-flash`) via `GeminiProvider` (`AI_PROVIDER=gemini`).
     - Local fallback: **BART (`facebook/bart-large-cnn`)** for factual summarization (CPU-friendly, never-crash degraded mode) and **BART MNLI (`facebook/bart-large-mnli`)** for zero-shot NLI contradiction detection.
     - **Factual Summarization vs Reasoning Separation**: BART provides factual summarization only; it is NEVER reasoning-equivalent. All action recommendations are deterministic in application code; external cloud LLMs have `GENERATE_ACTIONS` strictly disabled.

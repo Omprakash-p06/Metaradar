@@ -358,11 +358,11 @@ def setup_local_models(
         print("  [SUCCESS] Configured xAI Grok API key for hosted reasoning.")
         return
 
-    default_model_url = "https://huggingface.co/unsloth/gemma-3-4b-it-GGUF/resolve/main/gemma-3-4b-it-Q4_K_M.gguf"
-    default_model_dest = models_dir / "gemma-3-4b-it-Q4_K_M.gguf"
+    default_model_url = "https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/resolve/main/gemma-4-E2B-it-Q4_K_M.gguf"
+    default_model_dest = models_dir / "gemma-4-E2B-it-Q4_K_M.gguf"
 
     if download_model:
-        print("  Downloading Gemma 3 4B Instruct Q4_K_M GGUF (~2.48 GB)...")
+        print("  Downloading Gemma 4 E2B Instruct Q4_K_M GGUF (google/gemma-4-E2B)...")
         download_file_with_progress(default_model_url, default_model_dest)
         return
 
@@ -373,7 +373,7 @@ def setup_local_models(
         print("\n  " + "-" * 64)
         print("  Reasoning Provider Selection:")
         print("  MetaRadar requires a reasoning provider for Ask Athena synthesis.\n")
-        print("  [1] Download Gemma 3 4B Instruct Q4 GGUF into models/ [~2.48 GB]")
+        print("  [1] Download Gemma 4 E2B Instruct Q4 GGUF into models/")
         print("      100% offline, private, zero API fees.")
         print("      Requires CUDA GPU or CPU (slower without GPU).")
         print("  [2] Enter Hosted LLM API Key (xAI Grok / OpenAI compatible)")
@@ -397,7 +397,7 @@ def setup_local_models(
                 print("  No key entered. Continuing with default configuration.")
             return
         elif choice in ("1", ""):
-            print("  Downloading Gemma 3 4B Instruct Q4_K_M GGUF (~2.48 GB)...")
+            print("  Downloading Gemma 4 E2B Instruct Q4_K_M GGUF (google/gemma-4-E2B)...")
             download_file_with_progress(default_model_url, default_model_dest)
             return
         else:
@@ -405,7 +405,7 @@ def setup_local_models(
             return
 
     # Non-interactive fallback
-    print("  [INFO] No local GGUF found. Run with --download-model to fetch Gemma 3 4B automatically.")
+    print("  [INFO] No local GGUF found. Run with --download-model to fetch Gemma 4 E2B automatically.")
     print("         Place any .gguf file into models/ for offline reasoning.")
 
 

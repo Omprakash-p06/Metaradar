@@ -64,7 +64,7 @@ class FactInterpretationSpeculationSchema(BaseModel):
 class AthenaSuggestedQuestionsResponse(BaseModel):
     questions: List[str] = Field(default_factory=list)
     signals_count: int = 0
-    generated_by: str = "gemma_3_4b"
+    generated_by: str = "gemma_4_e2b"
     landscape: str = "haemophilia"
 
 

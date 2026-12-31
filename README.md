@@ -282,7 +282,7 @@ The platform monitors eight biomedical and industry intelligence sources:
 | **Backend** | FastAPI 0.115.8 | Python 3.11/3.12/3.13, Pydantic v2, Structlog JSON logging |
 | **AI Orchestration** | LangGraph | 11-node stateful workflow execution DAG (`PipelineRunner`) |
 | **Database** | PostgreSQL 16 + pgvector | 25 tables, 384-dim HNSW cosine vector index, mutation-protected audit log |
-| **Local LLM** | Gemma-3 4B GGUF | `google/gemma-3-4b-it` (llama-cpp-python / Ollama / CPU thread-safe executor) |
+| **Local LLM** | Gemma-4 E2B GGUF | `google/gemma-4-E2B` (llama-cpp-python / Ollama / CPU thread-safe executor) |
 | **Cloud AI & Fallback** | Gemini 2.5 Flash / xAI Grok | Privacy-gated cloud reasoning + deterministic factual fallback |
 | **Contradiction Engine** | 19-Rule Red-Team Engine | Pairwise evidence verification across Rules A–S |
 | **Embeddings** | `fastembed` (`all-MiniLM-L6-v2`) | 384-dimensional dense ONNX embeddings |
@@ -307,7 +307,7 @@ Curated by the domain team covering:
 - **Evidence-Grounded Generation**: Decision brief claims and Athena Copilot answers carry inline provenance badges linking back to primary source records (PMIDs, NCT IDs, FDA URLs).
 - **Database-Enforced Immutability**: PostgreSQL trigger (`block_audit_log_mutation`) strictly forbids `UPDATE` or `DELETE` operations on the `audit_logs` table.
 - **PII/PHI Scrubbing**: Pre-persistence regex scrubber sanitizes personal identifiers, MRNs, phone numbers, email addresses, and dates of birth.
-- **Privacy-Gated Reasoning**: Local Gemma-3 4B execution keeps inference local; when hosted reasoning is enabled, the privacy gate ensures only `PUBLIC` or `SYNTHETIC` data leaves the environment.
+- **Privacy-Gated Reasoning**: Local Gemma-4 E2B execution keeps inference local; when hosted reasoning is enabled, the privacy gate ensures only `PUBLIC` or `SYNTHETIC` data leaves the environment.
 - **Session Security**: Session tokens use bcrypt password hashing, signed cookies with HttpOnly and SameSite protection, and session-bound CSRF tokens.
 
 > **Note:** This software is an evaluation prototype designed for technology and architectural validation. It does not constitute a validated GxP production deployment or regulatory compliance certification.
@@ -358,7 +358,7 @@ python setup.py
 
 Optional flags:
 ```bash
-python setup.py --download-model    # Download local Gemma 3 4B GGUF model (~2.48 GB)
+python setup.py --download-model    # Download local Gemma 4 E2B GGUF model (google/gemma-4-E2B)
 python setup.py --api-key <KEY>     # Optional: configure xAI Grok API key for hosted reasoning
 ```
 

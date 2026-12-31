@@ -13,8 +13,8 @@ BASE_DIR = Path(__file__).resolve().parents[1]
 MODELS_DIR = BASE_DIR / "models"
 
 # Default lightweight, fast, high-quality reasoning model
-DEFAULT_MODEL_NAME = "gemma-3-4b-it-Q4_K_M.gguf"
-DEFAULT_MODEL_URL = "https://huggingface.co/unsloth/gemma-3-4b-it-GGUF/resolve/main/gemma-3-4b-it-Q4_K_M.gguf"
+DEFAULT_MODEL_NAME = "gemma-4-E2B-it-Q4_K_M.gguf"
+DEFAULT_MODEL_URL = "https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/resolve/main/gemma-4-E2B-it-Q4_K_M.gguf"
 
 
 def download_model(url: str = DEFAULT_MODEL_URL, filename: str = DEFAULT_MODEL_NAME):
